@@ -12,6 +12,7 @@
     "verify": "node scripts/verify_all_actors.mjs",
     "smoke": "node scripts/live_smoke.mjs",
     "smoke:docker": "node scripts/live_smoke.mjs --docker",
-    "sync:runtime": "node scripts/sync_runtime.mjs"
+    "sync:runtime": "node scripts/sync_runtime.mjs",
+    "x402:start": "node src/x402_gateway/server.js"
   }
 }

@@ -36,25 +36,32 @@ actors/<actor-name>/
 └── README.md                # High-converting English Apify Store product page
 ```
 
-Shared factory tooling:
+Shared factory tooling & dual-track monetization:
+- `src/x402_gateway/` — Native **HTTP 402 (x402) USDC Gateway** reusing all 3 Actors' `core.js` directly (`/api/sec-edgar`, `/api/ssl-recon`, `/api/github-intel`, `POST /mcp`, and `/.well-known/x402.json` for Coinbase x402 Bazaar & `payapi.market`), settling directly to your Base (`eip155:8453`) or Solana USDC wallet (`X402_PAY_TO_ADDRESS`) with zero bank account or wire transfer required.
+- `Dockerfile.x402` — Lightweight zero-dependency `node:20-alpine` container for 1-click x402 deployment to Fly.io, Railway, Render, or Cloud Run.
 - `packages/actor-runtime/runtime.js` — Canonical dual-mode Apify PPE runtime synced into each Actor via `npm run sync:runtime`.
-- `tests/` — Zero-network deterministic test suite (`node --test`).
-- `scripts/verify_all_actors.mjs` — Unified manifest + schema + runtime-parity + unit-test QA gate.
+- `tests/` — Zero-network deterministic test suite (`node --test`), covering all 3 Apify Actors and the x402 USDC Gateway.
+- `scripts/verify_all_actors.mjs` — Unified manifest + schema + runtime-parity + x402 + unit-test QA gate.
 - `scripts/live_smoke.mjs` — Real public API smoke harness across all 3 Actors (+ optional `--docker` build test).
-- `docs/apify-launch-report.md` — Verification report, PPE gross margin economics, and 5-minute `apify push` launch checklist.
+- `docs/apify-launch-report.md` — Verification report, PPE & x402 USDC margin economics, 5-minute `apify push` checklist, and x402 Bazaar / PayAPI Market launch guide.
 
 ---
 
 ## Quickstart (Zero Config, Node.js 20+)
 
 ```bash
-# 1. Run full manifest audit + 19 offline deterministic unit tests
+# 1. Run full manifest audit + offline deterministic unit tests (Apify + x402)
 npm run verify
 
 # 2. Run live public API smoke tests across all 3 actors (outputs saved to storage/smoke_runs/)
 npm run smoke
 
-# 3. Run any single Actor standalone with custom JSON input
+# 3. Start the native x402 USDC Gateway locally (Base USDC by default)
+X402_PAY_TO_ADDRESS=0xYourBaseWalletAddress npm run x402:start
+curl -i http://localhost:4020/.well-known/x402.json
+curl -i -X POST http://localhost:4020/api/sec-edgar -d '{"tickers":["AAPL"]}'  # -> HTTP 402 USDC quote
+
+# 4. Run any single Apify Actor standalone with custom JSON input
 node actors/sec-edgar-filings-mcp/src/main.js --input-json '{"tickers":["AAPL"],"maxFilingsPerTicker":3}'
 node actors/ssl-ct-subdomain-recon-mcp/src/main.js --input-json '{"domains":["iana.org"],"maxSubdomains":10}'
 node actors/github-bounty-oss-intel-mcp/src/main.js --input-json '{"repos":["apify/crawlee"],"mode":"releases","maxItemsPerRepo":3}'

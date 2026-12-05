@@ -55,10 +55,34 @@ function main() {
         process.exit(1);
     }
 
-    banner('2. Offline Deterministic Test Suite (node --test)');
+    banner('2. x402 USDC Gateway Module Check');
+    const x402Required = [
+        'src/x402_gateway/config.js',
+        'src/x402_gateway/middleware.js',
+        'src/x402_gateway/discovery.js',
+        'src/x402_gateway/server.js',
+        'Dockerfile.x402',
+    ];
+    for (const rel of x402Required) {
+        if (!existsSync(join(ROOT_DIR, rel))) {
+            console.error(`Missing x402 gateway file: ${rel}`);
+            process.exit(1);
+        }
+    }
+    console.log(`x402 Gateway files verified (${x402Required.length}/${x402Required.length} OK).`);
+
+    banner('3. Offline Deterministic Test Suite (node --test)');
     const testResult = spawnSync(
         process.execPath,
-        ['--test', '--test-reporter=spec', 'tests/schema_compliance.test.mjs', 'tests/sec_edgar_actor.test.mjs', 'tests/ssl_ct_recon_actor.test.mjs', 'tests/github_bounty_actor.test.mjs'],
+        [
+            '--test',
+            '--test-reporter=spec',
+            'tests/schema_compliance.test.mjs',
+            'tests/sec_edgar_actor.test.mjs',
+            'tests/ssl_ct_recon_actor.test.mjs',
+            'tests/github_bounty_actor.test.mjs',
+            'tests/x402_gateway.test.mjs',
+        ],
         {
             cwd: ROOT_DIR,
             stdio: 'inherit',
@@ -71,7 +95,7 @@ function main() {
     }
 
     banner('ALL VERIFICATION CHECKS PASSED');
-    console.log(`Verified ${summaryRows.length} Apify Actors (Spec v1 + PPE + MCP + Offline Tests).`);
+    console.log(`Verified ${summaryRows.length} Apify Actors + Native x402 USDC Gateway (Spec v1 + PPE + MCP + x402 + Offline Tests).`);
 }
 
 main();

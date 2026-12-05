@@ -1,0 +1,23 @@
+FROM node:20-alpine
+
+WORKDIR /usr/src/app
+
+COPY package.json ./
+COPY src/x402_gateway ./src/x402_gateway
+COPY actors/sec-edgar-filings-mcp/src/core.js ./actors/sec-edgar-filings-mcp/src/core.js
+COPY actors/sec-edgar-filings-mcp/mcp_tool_schema.json ./actors/sec-edgar-filings-mcp/mcp_tool_schema.json
+COPY actors/ssl-ct-subdomain-recon-mcp/src/core.js ./actors/ssl-ct-subdomain-recon-mcp/src/core.js
+COPY actors/ssl-ct-subdomain-recon-mcp/mcp_tool_schema.json ./actors/ssl-ct-subdomain-recon-mcp/mcp_tool_schema.json
+COPY actors/github-bounty-oss-intel-mcp/src/core.js ./actors/github-bounty-oss-intel-mcp/src/core.js
+COPY actors/github-bounty-oss-intel-mcp/mcp_tool_schema.json ./actors/github-bounty-oss-intel-mcp/mcp_tool_schema.json
+
+RUN chown -R node:node /usr/src/app
+USER node
+
+ENV NODE_ENV=production
+ENV PORT=4020
+ENV X402_NETWORK=eip155:8453
+
+EXPOSE 4020
+
+CMD ["node", "src/x402_gateway/server.js"]

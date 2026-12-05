@@ -141,3 +141,87 @@ Update `<your-apify-username>` in each Actor's `README.md` and `mcp_tool_schema.
 - **SEC EDGAR Rate Limits**: Strictly enforced at `<= 7.5 req/s` with automatic `429/5xx` exponential backoff and compliant `User-Agent`.
 - **`crt.sh` Transient Load Spikes**: Automatically retries twice and falls back to CertSpotter's public CT API (`certspotter_fallback`) so Actor runs remain resilient.
 - **GitHub API Unauthenticated Tier**: Unauthenticated runs share GitHub's `60 req/hr` core and `10 req/min` search limits. The Actor reads `x-ratelimit-*` headers and degrades gracefully if exhausted; passing `githubToken` unlocks `5,000 req/hr`.
+
+---
+
+## 6. Native USDC On-Chain Settlement via x402 Gateway (`src/x402_gateway/`)
+
+> **Why Dual-Track (x402 USDC Primary + Apify Store Optional)?**  
+> Apify Store creator payouts settle in fiat (requiring an overseas bank account or international wire transfer) and charge a `20%` platform fee. Our built-in **`src/x402_gateway/`** module reuses the exact same 3 Actors' `src/core.js` engines behind a standard **HTTP `402 Payment Required` (x402 v1 & v2)** middleware so every API & MCP call settles **directly in native USDC on Base (`eip155:8453`) or Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) straight into your self-custody wallet** — zero overseas bank card, zero wire transfer, and **~99%+ gross margin** (0% marketplace commission; only ~$5–$10/mo container hosting).
+
+### 6.1 Exposed x402 REST & MCP Endpoints
+
+| Endpoint / Method | Reused Actor Engine | Price (USDC) | Atomic Units (6 dec) | Protocol Support |
+| :--- | :--- | ---: | ---: | :--- |
+| `POST /api/sec-edgar` (also `GET`) | `actors/sec-edgar-filings-mcp/src/core.js` | `$0.05` | `50000` | x402 v1 (`X-PAYMENT`) & v2 (`PAYMENT-SIGNATURE`) |
+| `POST /api/ssl-recon` (also `GET`) | `actors/ssl-ct-subdomain-recon-mcp/src/core.js` | `$0.03` | `30000` | x402 v1 & v2 |
+| `POST /api/github-intel` (also `GET`) | `actors/github-bounty-oss-intel-mcp/src/core.js` | `$0.04` | `40000` | x402 v1 & v2 |
+| `POST /mcp` (`tools/list` free, `tools/call` paid) | All 3 MCP tools (`sec_edgar_filings_mcp`, `ssl_ct_subdomain_recon_mcp`, `github_bounty_oss_intel_mcp`) | `$0.03–$0.05` | `30000–50000` | MCP JSON-RPC 2.0 + x402 |
+| `GET /.well-known/x402.json` | Discovery Manifest | **Free** | `0` | Coinbase x402 Bazaar & `payapi.market` |
+| `GET /health` | Liveness & Wallet Status | **Free** | `0` | Health check |
+
+### 6.2 Supported USDC Settlement Networks
+
+| `X402_NETWORK` Value | Network | Official USDC Contract / Mint |
+| :--- | :--- | :--- |
+| `eip155:8453` (or `base`, **recommended default**) | Base Mainnet | `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` |
+| `eip155:84532` (or `base-sepolia`) | Base Sepolia Testnet | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` (or `solana`) | Solana Mainnet | `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` |
+
+### 6.3 5-Minute One-Click Deployment (Direct USDC Live)
+
+#### Option A: Deploy via Docker (`Dockerfile.x402` — Zero npm dependencies, ~135MB)
+```bash
+# Build lightweight zero-dependency gateway image
+docker build -f Dockerfile.x402 -t apify-factory-x402:latest .
+
+# Run locally or on any VPS / Cloud Run / Fly.io / Railway host
+docker run -d --name x402-gateway -p 4020:4020 \
+  -e X402_PAY_TO_ADDRESS="0xYOUR_BASE_USDC_WALLET_ADDRESS" \
+  -e X402_NETWORK="eip155:8453" \
+  -e X402_PUBLIC_BASE_URL="https://x402.yourdomain.com" \
+  -e X402_FACILITATOR_URL="https://x402.org/facilitator" \
+  apify-factory-x402:latest
+```
+
+#### Option B: One-Command Cloud Deploy (Fly.io / Railway / Render)
+1. **Fly.io**:
+   ```bash
+   fly launch --dockerfile Dockerfile.x402 --no-deploy --name b2b-mcp-x402
+   fly secrets set \
+     X402_PAY_TO_ADDRESS="0xYOUR_BASE_USDC_WALLET_ADDRESS" \
+     X402_NETWORK="eip155:8453" \
+     X402_PUBLIC_BASE_URL="https://b2b-mcp-x402.fly.dev" \
+     X402_FACILITATOR_URL="https://x402.org/facilitator"
+   fly deploy
+   ```
+2. **Railway / Render**: Connect repo -> select **Dockerfile Path: `Dockerfile.x402`** -> set the 4 env vars above (`PORT=4020`, `X402_PAY_TO_ADDRESS`, `X402_NETWORK=eip155:8453`, `X402_PUBLIC_BASE_URL`) -> Deploy.
+   - *Security Note*: Never set `X402_TEST_BYPASS_TOKEN` in production! Leaving it unset forces strict facilitator cryptographic verification (`/verify` + `/settle`) on every paid request.
+
+### 6.4 Live Verification Before Listing
+```bash
+# 1. Verify health & non-placeholder wallet
+curl -s https://b2b-mcp-x402.fly.dev/health
+
+# 2. Verify discovery manifest for Coinbase Bazaar & PayAPI Market
+curl -s https://b2b-mcp-x402.fly.dev/.well-known/x402.json | jq '.payment, .discovery'
+
+# 3. Verify standard HTTP 402 Payment Required quote + PAYMENT-REQUIRED header
+curl -i -X POST https://b2b-mcp-x402.fly.dev/api/sec-edgar \
+  -H "Content-Type: application/json" \
+  -d '{"tickers":["AAPL"]}'
+```
+Expected result: HTTP `402 Payment Required` with `PAYMENT-REQUIRED` base64 header and JSON `accepts[0]` showing `network: "eip155:8453"`, `asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"`, `maxAmountRequired: "50000"`, and your exact `payTo` address.
+
+### 6.5 Register on Coinbase x402 Bazaar & `payapi.market` (Start Receiving USDC)
+
+1. **Coinbase x402 Bazaar (Automatic Discovery Indexing)**:
+   - Because every `402` response sets `extra.bazaar.discoverable = true` and `GET /.well-known/x402.json` publishes the canonical `resources` list + `inputSchema`/`outputSchema`, Coinbase CDP Facilitator (`https://api.cdp.coinbase.com/platform/v2/x402`) automatically indexes endpoints upon their first settled facilitator transaction!
+   - Execute 1 real `$0.03–$0.05` self-test call against each of the 3 endpoints using an x402-compatible wallet client (e.g., `@x402/fetch` or Coinbase AgentKit) pointed at `https://b2b-mcp-x402.fly.dev/api/{sec-edgar,ssl-recon,github-intel}` so Bazaar ingests and lists all 3 resources immediately.
+2. **`payapi.market` Directory Submission**:
+   - Visit `https://payapi.market` -> **Submit API / List x402 Endpoint**.
+   - Paste your discovery URL `https://b2b-mcp-x402.fly.dev/.well-known/x402.json` (or submit the 3 individual endpoints `/api/sec-edgar`, `/api/ssl-recon`, `/api/github-intel`).
+   - PayAPI Market auto-probes HTTP `402` headers, validates your `accepts` USDC quote on Base, and displays live pricing (`$0.03` / `$0.04` / `$0.05` USDC) + schema docs to autonomous AI agent buyers.
+3. **Direct Settlement Confirmation**:
+   - Check incoming USDC transfers directly on BaseScan (`https://basescan.org/address/<X402_PAY_TO_ADDRESS>#tokentxns`) or Solscan. Funds land in your own wallet immediately per call—no withdrawal threshold, no fiat bank friction.
+
