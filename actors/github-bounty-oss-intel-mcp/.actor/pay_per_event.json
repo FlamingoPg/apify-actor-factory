@@ -1,0 +1,27 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "B2B DevTools & OSS Market Intelligence MCP",
+  "events": {
+    "actor-start": {
+      "eventTitle": "Actor Run Start",
+      "eventDescription": "Charged once per Actor execution.",
+      "eventPriceUsd": 0.005
+    },
+    "repo-analyzed": {
+      "eventTitle": "Repository Health Profile Analyzed",
+      "eventDescription": "Charged once per target GitHub repository profiled for health score, velocity, and metadata.",
+      "eventPriceUsd": 0.015
+    },
+    "intel-item-extracted": {
+      "eventTitle": "OSS Intelligence Item Extracted",
+      "eventDescription": "Charged per cash bounty issue, ranked pain-point issue, or release record extracted into the dataset.",
+      "eventPriceUsd": 0.002
+    },
+    "mcp-bundle-generated": {
+      "eventTitle": "MCP LLM-Ready OSS Brief Generated",
+      "eventDescription": "Charged once per run when the Markdown OSS intelligence report is written to MCP_BUNDLE.md.",
+      "eventPriceUsd": 0.01
+    }
+  }
+}

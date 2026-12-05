@@ -1,0 +1,78 @@
+{
+  "title": "SSL CT Subdomain & RDAP Recon MCP Input",
+  "description": "Configure target root domains, certificate expiration alert thresholds, RDAP registration enrichment, and MCP output formatting.",
+  "type": "object",
+  "schemaVersion": 1,
+  "required": ["domains"],
+  "properties": {
+    "domains": {
+      "title": "Target Root Domains",
+      "type": "array",
+      "description": "List of root domains to audit via public Certificate Transparency logs and RDAP (e.g. example.com, apify.com).",
+      "editor": "stringList",
+      "default": ["example.com"],
+      "prefill": ["example.com"],
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 253
+      }
+    },
+    "includeExpired": {
+      "title": "Include Expired Certificates",
+      "type": "boolean",
+      "description": "Include hostnames whose latest known CT certificate is already expired (useful for historical shadow-IT discovery).",
+      "editor": "checkbox",
+      "default": false
+    },
+    "expiryWarningDays": {
+      "title": "Certificate Expiry Warning Threshold (Days)",
+      "type": "integer",
+      "description": "Flag active certificates expiring within this many days as 'expiring_soon' alerts.",
+      "editor": "number",
+      "default": 30,
+      "minimum": 1,
+      "maximum": 365
+    },
+    "includeRdap": {
+      "title": "Include Public RDAP Domain Info",
+      "type": "boolean",
+      "description": "Query public RDAP registries for registrar, domain expiry date, transfer-lock statuses, nameservers, and DNSSEC status.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "maxSubdomains": {
+      "title": "Max Subdomains Per Domain",
+      "type": "integer",
+      "description": "Maximum number of deduplicated subdomain records returned per root domain.",
+      "editor": "number",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "outputFormat": {
+      "title": "Output Format",
+      "type": "string",
+      "description": "Output pure structured JSON dataset items, LLM-ready Markdown DevSecOps report, or both.",
+      "editor": "select",
+      "enum": ["json", "mcp_markdown", "both"],
+      "enumTitles": [
+        "Structured JSON Only",
+        "LLM-Ready Markdown + JSON (MCP Optimized)",
+        "Both JSON & Markdown"
+      ],
+      "default": "mcp_markdown"
+    },
+    "requestTimeoutMs": {
+      "title": "HTTP Request Timeout (ms)",
+      "type": "integer",
+      "description": "Timeout per public CT/RDAP HTTP request before retry or fallback.",
+      "editor": "number",
+      "default": 20000,
+      "minimum": 2000,
+      "maximum": 60000
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "sec-edgar-filings-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SEC EDGAR filings (10-K, 10-Q, 8-K, Form 4 insider trades) & XBRL KPI extractor with LLM-ready Markdown MCP output.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "apify": "^3.4.0"
+  }
+}

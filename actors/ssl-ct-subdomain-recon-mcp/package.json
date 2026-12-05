@@ -1,0 +1,16 @@
+{
+  "name": "ssl-ct-subdomain-recon-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "DevSecOps Certificate Transparency subdomain reconnaissance, SSL expiry alerting & RDAP enrichment with MCP output.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "apify": "^3.4.0"
+  }
+}

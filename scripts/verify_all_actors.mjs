@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = resolve(__dirname, '..');
+const ACTORS_DIR = join(ROOT_DIR, 'actors');
+
+function banner(title) {
+    console.log(`\n========================================\n${title}\n========================================`);
+}
+
+function inspectActors() {
+    const actors = readdirSync(ACTORS_DIR, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name)
+        .sort();
+
+    const rows = [];
+    for (const actorName of actors) {
+        const dir = join(ACTORS_DIR, actorName);
+        const actorJson = JSON.parse(readFileSync(join(dir, '.actor/actor.json'), 'utf8'));
+        const inputSchema = JSON.parse(readFileSync(join(dir, '.actor/input_schema.json'), 'utf8'));
+        const ppe = JSON.parse(readFileSync(join(dir, '.actor/pay_per_event.json'), 'utf8'));
+        const mcp = JSON.parse(readFileSync(join(dir, 'mcp_tool_schema.json'), 'utf8'));
+
+        const eventCount = Object.keys(ppe.events || {}).length;
+        const propCount = Object.keys(inputSchema.properties || {}).length;
+        const hasDockerfile = existsSync(join(dir, 'Dockerfile'));
+        const hasReadme = existsSync(join(dir, 'README.md'));
+
+        rows.push({
+            actor: actorName,
+            spec: `v${actorJson.actorSpecification}`,
+            inputs: propCount,
+            ppeEvents: eventCount,
+            mcpTool: mcp.name,
+            dockerfile: hasDockerfile ? 'OK' : 'MISSING',
+            readme: hasReadme ? 'OK' : 'MISSING',
+        });
+    }
+    return rows;
+}
+
+function main() {
+    banner('1. Apify Actor Factory Manifest Audit');
+    const summaryRows = inspectActors();
+    console.table(summaryRows);
+
+    const missing = summaryRows.filter((r) => r.dockerfile !== 'OK' || r.readme !== 'OK');
+    if (missing.length > 0) {
+        console.error('Actor manifest audit failed for:', missing.map((m) => m.actor).join(', '));
+        process.exit(1);
+    }
+
+    banner('2. Offline Deterministic Test Suite (node --test)');
+    const testResult = spawnSync(
+        process.execPath,
+        ['--test', '--test-reporter=spec', 'tests/schema_compliance.test.mjs', 'tests/sec_edgar_actor.test.mjs', 'tests/ssl_ct_recon_actor.test.mjs', 'tests/github_bounty_actor.test.mjs'],
+        {
+            cwd: ROOT_DIR,
+            stdio: 'inherit',
+        }
+    );
+
+    if (testResult.status !== 0) {
+        console.error('\n[FAIL] Offline deterministic tests failed.');
+        process.exit(testResult.status || 1);
+    }
+
+    banner('ALL VERIFICATION CHECKS PASSED');
+    console.log(`Verified ${summaryRows.length} Apify Actors (Spec v1 + PPE + MCP + Offline Tests).`);
+}
+
+main();

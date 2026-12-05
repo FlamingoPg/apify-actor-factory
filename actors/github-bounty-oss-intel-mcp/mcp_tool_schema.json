@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "2025-03-26",
+  "name": "github_bounty_oss_intel_mcp",
+  "title": "GitHub Bounties, Pain-Point Issues & Release Intelligence",
+  "description": "Extract structured GitHub cash bounties (Algora, Polar, bounty labels & USD amounts), top user pain-point issues ranked by reactions and severity, release changelogs with breaking-change detection, and repository health scores.",
+  "apifyActor": {
+    "actorName": "github-bounty-oss-intel-mcp",
+    "pricingModel": "PAY_PER_EVENT",
+    "mcpServerEndpoint": "https://mcp.apify.com/?actors=<your-username>/github-bounty-oss-intel-mcp"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["repos"],
+    "properties": {
+      "repos": {
+        "type": "array",
+        "description": "GitHub repositories in 'owner/repo' format.",
+        "items": { "type": "string" },
+        "minItems": 1,
+        "maxItems": 20
+      },
+      "mode": {
+        "type": "string",
+        "enum": ["bounties", "releases", "pain_points", "full"],
+        "default": "full"
+      },
+      "maxItemsPerRepo": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      },
+      "minReactions": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000,
+        "default": 1
+      },
+      "githubToken": {
+        "type": "string",
+        "description": "Optional read-only GitHub PAT for 5,000 req/hr rate limit."
+      },
+      "outputFormat": {
+        "type": "string",
+        "enum": ["json", "mcp_markdown", "both"],
+        "default": "mcp_markdown"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": ["generatedAt", "repositories", "records", "rateLimit", "summary"],
+    "properties": {
+      "generatedAt": { "type": "string", "format": "date-time" },
+      "repositories": { "type": "array" },
+      "records": { "type": "array" },
+      "rateLimit": {
+        "type": "object",
+        "properties": {
+          "authenticated": { "type": "boolean" },
+          "limit": { "type": ["integer", "null"] },
+          "remaining": { "type": ["integer", "null"] },
+          "resetAt": { "type": ["string", "null"] },
+          "rateLimited": { "type": "boolean" }
+        }
+      },
+      "markdown": { "type": ["string", "null"] },
+      "summary": {
+        "type": "object",
+        "properties": {
+          "reposRequested": { "type": "integer" },
+          "reposProcessed": { "type": "integer" },
+          "bountiesFound": { "type": "integer" },
+          "totalBountyValueUsd": { "type": "number" },
+          "painPointsFound": { "type": "integer" },
+          "releasesFound": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "actorSpecification": 1,
+  "name": "github-bounty-oss-intel-mcp",
+  "title": "GitHub Cash Bounties, Pain-Point Issues & Release Intel MCP",
+  "description": "Monitor target GitHub repositories for cash bounties (Algora, Polar, bounty/reward labels & USD amounts), highest-reaction user pain-point issues, release evolution with breaking-change detection, and repository health scores. Built for official GitHub REST API, Pay-Per-Event billing, and MCP.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-mcp-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "GitHub OSS Bounties, Pain Points & Releases",
+      "views": {
+        "overview": {
+          "title": "OSS Intelligence Items",
+          "transformation": {
+            "fields": [
+              "recordType",
+              "repo",
+              "title",
+              "bountyAmountUsd",
+              "painScore",
+              "reactionsTotal",
+              "url"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "recordType": { "label": "Type", "format": "text" },
+              "repo": { "label": "Repository", "format": "text" },
+              "title": { "label": "Title / Tag", "format": "text" },
+              "bountyAmountUsd": { "label": "Bounty (USD)", "format": "number" },
+              "painScore": { "label": "Pain Score", "format": "number" },
+              "reactionsTotal": { "label": "Reactions", "format": "number" },
+              "url": { "label": "GitHub URL", "format": "link" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "2025-03-26",
+  "name": "sec_edgar_filings_mcp",
+  "title": "SEC EDGAR Filings, XBRL KPIs & Form 4 Insider Intelligence",
+  "description": "Retrieve real-time official SEC EDGAR filings (10-K, 10-Q, 8-K, Form 4 insider trades), normalized XBRL financial KPIs with YoY growth, and an LLM-ready Markdown research brief for US public companies.",
+  "apifyActor": {
+    "actorName": "sec-edgar-filings-mcp",
+    "pricingModel": "PAY_PER_EVENT",
+    "mcpServerEndpoint": "https://mcp.apify.com/?actors=<your-username>/sec-edgar-filings-mcp"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["tickers"],
+    "properties": {
+      "tickers": {
+        "type": "array",
+        "description": "US stock tickers (e.g. ['AAPL', 'NVDA']) or 10-digit SEC CIKs.",
+        "items": { "type": "string" },
+        "minItems": 1,
+        "maxItems": 25
+      },
+      "formTypes": {
+        "type": "array",
+        "description": "SEC form types to filter (default: ['10-K', '10-Q', '8-K', '4']).",
+        "items": { "type": "string" },
+        "default": ["10-K", "10-Q", "8-K", "4"]
+      },
+      "maxFilingsPerTicker": {
+        "type": "integer",
+        "description": "Maximum number of recent filings per ticker (1-100).",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 10
+      },
+      "includeFactsSummary": {
+        "type": "boolean",
+        "description": "Include normalized XBRL financial KPIs (Revenue, Net Income, Cash, Assets, Equity, EPS).",
+        "default": true
+      },
+      "parseForm4Details": {
+        "type": "boolean",
+        "description": "Fetch and parse Form 4 XML insider purchase/sale transactions.",
+        "default": true
+      },
+      "outputFormat": {
+        "type": "string",
+        "enum": ["json", "mcp_markdown", "both"],
+        "default": "mcp_markdown"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": ["generatedAt", "companies", "records", "summary"],
+    "properties": {
+      "generatedAt": { "type": "string", "format": "date-time" },
+      "companies": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "ticker": { "type": "string" },
+            "cik": { "type": "string" },
+            "companyName": { "type": "string" },
+            "sicDescription": { "type": "string" },
+            "filingCount": { "type": "integer" },
+            "factsSummary": { "type": ["object", "null"] },
+            "insiderSummary": { "type": "object" }
+          }
+        }
+      },
+      "records": {
+        "type": "array",
+        "description": "Structured SEC filing and company XBRL summary records."
+      },
+      "markdown": {
+        "type": ["string", "null"],
+        "description": "LLM-ready Markdown financial research brief when outputFormat includes markdown."
+      },
+      "summary": {
+        "type": "object",
+        "properties": {
+          "tickersRequested": { "type": "integer" },
+          "companiesProcessed": { "type": "integer" },
+          "filingsExtracted": { "type": "integer" },
+          "form4TransactionsParsed": { "type": "integer" },
+          "xbrlSummariesExtracted": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

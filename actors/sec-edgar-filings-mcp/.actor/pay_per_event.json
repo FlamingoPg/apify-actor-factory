@@ -1,0 +1,27 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "B2B Financial Data & AI Agent MCP",
+  "events": {
+    "actor-start": {
+      "eventTitle": "Actor Run Start",
+      "eventDescription": "Charged once per Actor execution to cover SEC ticker index load, compliant rate limiter initialization, and container startup.",
+      "eventPriceUsd": 0.005
+    },
+    "filing-extracted": {
+      "eventTitle": "SEC Filing Record Extracted",
+      "eventDescription": "Charged once per structured SEC filing (10-K, 10-Q, 8-K, or parsed Form 4 insider transaction bundle) pushed to the dataset.",
+      "eventPriceUsd": 0.004
+    },
+    "xbrl-facts-extracted": {
+      "eventTitle": "XBRL Financial KPI Summary Extracted",
+      "eventDescription": "Charged once per company when official SEC XBRL companyfacts financial metrics and YoY growth calculations are extracted.",
+      "eventPriceUsd": 0.015
+    },
+    "mcp-bundle-generated": {
+      "eventTitle": "MCP LLM-Ready Markdown Bundle Generated",
+      "eventDescription": "Charged once per run when an LLM-ready Markdown digest bundle is rendered and stored in MCP_BUNDLE.md.",
+      "eventPriceUsd": 0.01
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "actorSpecification": 1,
+  "name": "sec-edgar-filings-mcp",
+  "title": "SEC EDGAR Filings, XBRL KPIs & Form 4 Insider MCP Extractor",
+  "description": "Extract structured SEC EDGAR filings (10-K, 10-Q, 8-K, Form 4 insider trades), normalized XBRL financial KPIs, and LLM-ready Markdown digests directly from official data.sec.gov public APIs. Built for Pay-Per-Event pricing and native MCP integration.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-mcp-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "SEC EDGAR Filings & Company KPI Records",
+      "views": {
+        "overview": {
+          "title": "Filings Overview",
+          "transformation": {
+            "fields": [
+              "recordType",
+              "ticker",
+              "companyName",
+              "form",
+              "filingDate",
+              "reportDate",
+              "filingUrl"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "recordType": { "label": "Type", "format": "text" },
+              "ticker": { "label": "Ticker", "format": "text" },
+              "companyName": { "label": "Company", "format": "text" },
+              "form": { "label": "Form", "format": "text" },
+              "filingDate": { "label": "Filed", "format": "text" },
+              "reportDate": { "label": "Period End", "format": "text" },
+              "filingUrl": { "label": "SEC Filing URL", "format": "link" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

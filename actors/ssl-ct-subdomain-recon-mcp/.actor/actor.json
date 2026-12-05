@@ -1,0 +1,46 @@
+{
+  "actorSpecification": 1,
+  "name": "ssl-ct-subdomain-recon-mcp",
+  "title": "SSL Certificate Transparency Subdomain & RDAP Recon MCP",
+  "description": "Zero-deployment DevSecOps external attack-surface reconnaissance using public Certificate Transparency logs (crt.sh with CertSpotter fallback) and public RDAP domain registration data. Detects expiring SSL certificates, issuer distribution, and wildcards with LLM-ready MCP Markdown output.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-mcp-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "Subdomain & Certificate Transparency Asset Records",
+      "views": {
+        "overview": {
+          "title": "Discovered Subdomains",
+          "transformation": {
+            "fields": [
+              "recordType",
+              "rootDomain",
+              "hostname",
+              "expiryStatus",
+              "daysUntilExpiry",
+              "issuerOrganization",
+              "notAfter"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "recordType": { "label": "Type", "format": "text" },
+              "rootDomain": { "label": "Root Domain", "format": "text" },
+              "hostname": { "label": "Subdomain / Hostname", "format": "text" },
+              "expiryStatus": { "label": "SSL Status", "format": "text" },
+              "daysUntilExpiry": { "label": "Days Left", "format": "number" },
+              "issuerOrganization": { "label": "Certificate Issuer", "format": "text" },
+              "notAfter": { "label": "Cert Expires", "format": "text" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,143 @@
+# Apify Store Launch & Unit Economics Report (Batch 1 — 3 B2B + MCP Actors)
+
+> **Status**: Launch-Ready (Local Verified — 0 Errors across Offline Tests, Live Public API Smoke Tests, and All 3 Docker Builds)  
+> **Branch**: `apify-factory-mvp`  
+> **Verification Date**: 2026-12-06  
+> **Compliance**: 100% official public APIs (`data.sec.gov`, `crt.sh` / CertSpotter public CT, `rdap.org`, `api.github.com`). Zero CAPTCHA bypass, zero anti-bot evasion, zero login scraping.
+
+---
+
+## 1. Executive Summary & Verification Matrix
+
+All 3 vertical B2B + MCP Actors conform to the **Apify Actor Specification v1**, **Pay-Per-Event (PPE)** monetization standard, and **Model Context Protocol (MCP)** tool schema specification.
+
+| Actor | Offline Deterministic Tests | Live Public API Smoke | Live Records & Latency | Docker Build (`node:20-alpine` + `apify` v3) | Runtime SDK Check |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`sec-edgar-filings-mcp`** | PASS (5 unit + schema suites) | **PASS** (`AAPL` via `data.sec.gov`) | 6 records (5 filings, 3 Form 4 XML txs, 1 XBRL KPI summary) in `4.78s` | **PASS** (`320MB`) | `Actor.charge`: `function` |
+| **`ssl-ct-subdomain-recon-mcp`** | PASS (4 unit + fallback suites) | **PASS** (`iana.org` via `crt.sh` + `rdap.org`) | 9 records (1 domain summary + 8 subdomains, 6 expiry alerts) in `5.69s` | **PASS** (`320MB`) | `Actor.charge`: `function` |
+| **`github-bounty-oss-intel-mcp`** | PASS (6 unit + rate-limit suites) | **PASS** (`apify/crawlee` via `api.github.com`) | 11 records (1 repo health + 5 pain points + 5 releases) in `2.41s` | **PASS** (`320MB`) | `Actor.charge`: `function` |
+
+- **Total Offline Test Suite (`npm run verify`)**: **19 / 19 PASS** in `~91ms` (zero network dependency).
+- **Container Live Run Test**: `docker run --rm -e APIFY_INPUT='...' apify-factory-github-bounty-oss-intel-mcp:smoke` exited `0`, returned live release data, and verified PPE billing (`$0.034`).
+
+---
+
+## 2. Live Public API Smoke Sample Highlights
+
+### 2.1 `sec-edgar-filings-mcp` (`AAPL`)
+- **Official Endpoints Hit**: `www.sec.gov/files/company_tickers.json`, `data.sec.gov/submissions/CIK0000320193.json`, `data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json`, and raw SEC Form 4 XML files (XSL prefix stripped automatically).
+- **Live Sample Extracted**:
+  - `Apple Inc. (CIK 0000320193)` — Industry: Electronic Computers, Exchange: Nasdaq.
+  - **FY2026 Revenue**: `$478.83B` (`+15.06% YoY`, `10-K`).
+  - **FY2026 Operating Income**: `$158.06B` (`+18.80% YoY`, `10-K`).
+  - **Form 4 Insider Trades Parsed**: `3` structured XML transactions.
+  - **MCP Markdown Bundle**: `2,031` characters written to `MCP_BUNDLE.md`.
+  - **Simulated PPE Revenue**: `$0.0500` for this small 1-ticker run.
+
+### 2.2 `ssl-ct-subdomain-recon-mcp` (`iana.org`)
+- **Official Endpoints Hit**: `crt.sh/?q=%.iana.org&output=json` (primary succeeded; CertSpotter fallback verified in offline tests) + `rdap.org/domain/iana.org`.
+- **Live Sample Extracted**:
+  - **CT Asset Summary**: `27` unique hostnames (`2` active, `6` expiring within 30 days, `19` expired filtered out, `2` wildcards).
+  - **RDAP Posture**: Registrar `CSC Corporate Domains, Inc.`, DNSSEC Signed `Yes`, `367` days until domain expiry, `4` authoritative nameservers.
+  - **MCP Markdown Bundle**: `2,440` characters written to `MCP_BUNDLE.md`.
+  - **Simulated PPE Revenue**: `$0.0390` for this 1-domain run.
+
+### 2.3 `github-bounty-oss-intel-mcp` (`apify/crawlee`)
+- **Official Endpoints Hit**: `api.github.com/repos/apify/crawlee`, `/releases`, `/issues`, `/search/issues` (unauthenticated compliant access).
+- **Live Sample Extracted**:
+  - **Health Score**: `100 / 100` (Grade `A`) — `26,682` stars, `1,800` forks, `113` open issues, `Apache-2.0`, pushed `0d` ago.
+  - **Extracted**: `5` top pain-point issues ranked by composite `painScore` + `5` recent releases.
+  - **Rate-Limit Telemetry**: Cleanly surfaced (`remaining: 9 / 10` on search, `55 / 60` on core REST in container run).
+  - **MCP Markdown Bundle**: `2,272` characters written to `MCP_BUNDLE.md`.
+  - **Simulated PPE Revenue**: `$0.0500` for this 1-repo run.
+
+---
+
+## 3. Pay-Per-Event (PPE) Pricing & Gross Margin Unit Economics
+
+### Assumptions (Apify Store PPE Economics)
+- **Apify Platform Commission**: `20%` of gross PPE revenue (`Apify Creator payout = 80% * Gross Revenue - Platform Compute Cost`).
+- **Actor Compute Footprint**: Pure Node.js 20 Alpine HTTP/JSON/XML processing (no headless browser!). Runs comfortably in **256 MB RAM** (`0.25 GB`).
+- **Apify Compute Unit (CU) Cost**: `1 CU = 1 GB-hour` (~`$0.30/CU` platform baseline on standard tiers).
+  - A `6-second` run at `256 MB` consumes `0.25 * (6 / 3600) = 0.000417 CU` ≈ **`$0.000125`** compute cost!
+  - Even a heavy `30-second` run at `512 MB` consumes `0.5 * (30 / 3600) = 0.00417 CU` ≈ **`$0.00125`** compute cost.
+
+### Per-Run Economics Breakdown
+
+| Actor | Typical B2B Run Workload | Gross PPE Charge | Apify 20% Fee | Est. Compute Cost (256MB) | Net Creator Profit / Run | Net Margin |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **`sec-edgar-filings-mcp`** | 2 tickers, 10 filings each, 2 XBRL summaries + MCP brief | `$0.1250` | `$0.0250` | `$0.0003` | **`$0.0997`** | **79.8%** |
+| **`ssl-ct-subdomain-recon-mcp`** | 3 root domains, 120 unique subdomains + RDAP + MCP brief | `$0.1350` | `$0.0270` | `$0.0004` | **`$0.1076`** | **79.7%** |
+| **`github-bounty-oss-intel-mcp`** | 3 repos, 60 intel items (bounties/pain points/releases) + MCP brief | `$0.1800` | `$0.0360` | `$0.0003` | **`$0.1437`** | **79.8%** |
+
+### Monthly Revenue Sensitivity (All 3 Actors Combined)
+
+| Adoption Stage | Monthly Runs / Actor | Avg Gross / Run | Monthly Gross Revenue | Monthly Net Payout (after 20% + CU) |
+| :--- | ---: | ---: | ---: | ---: |
+| Early Traction (Organic + MCP Directory) | `1,000` | `$0.147` | `$440` | **`~$351 / mo`** |
+| Growing B2B Scheduled Workflows | `5,000` | `$0.147` | `$2,200` | **`~$1,754 / mo`** |
+| Scale (AI Agent / MCP High-Volume Tier) | `25,000` | `$0.147` | `$11,000` | **`~$8,770 / mo`** |
+
+> **Why Margins Approach the Theoretical 80% Ceiling**: Because none of these 3 Actors require Chromium/Playwright or residential proxies, compute cost is `< 0.5%` of gross PPE revenue. Nearly the entire `80%` creator share converts directly to net profit.
+
+---
+
+## 4. 5-Minute One-Click Launch Checklist (`apify push` + PPE Activation)
+
+Once you have your Apify account and personal API token (`APIFY_TOKEN`) ready, run the following exact commands to publish all 3 Actors to Apify Store:
+
+### Step 1: Install Apify CLI & Authenticate (~30 seconds)
+```bash
+npm install -g apify-cli
+apify login --token "$APIFY_TOKEN"
+apify info
+```
+
+### Step 2: Run Local Pre-Flight QA Gate (~10 seconds)
+```bash
+npm run verify
+```
+Confirm all `19/19` offline deterministic tests and manifest checks report `PASS`.
+
+### Step 3: Push All 3 Actors to Apify Cloud (~3 minutes)
+Each Actor directory is 100% self-contained (`Dockerfile`, `.actor/`, `src/runtime.js`, `package.json`):
+
+```bash
+# 1. SEC EDGAR Filings & XBRL MCP
+(cd actors/sec-edgar-filings-mcp && apify push)
+
+# 2. SSL CT Subdomain & RDAP Recon MCP
+(cd actors/ssl-ct-subdomain-recon-mcp && apify push)
+
+# 3. GitHub Bounties, Pain Points & Release Intel MCP
+(cd actors/github-bounty-oss-intel-mcp && apify push)
+```
+
+### Step 4: Configure Pay-Per-Event (PPE) Monetization in Apify Console (~1 minute)
+For each Actor in **Apify Console -> Actors -> `<actor-name>` -> Publication -> Monetization**:
+1. Select **Pay per event (PPE)**.
+2. Copy the exact event names and USD prices from each Actor's `.actor/pay_per_event.json`:
+   - **`sec-edgar-filings-mcp`**: `actor-start` (`$0.005`), `filing-extracted` (`$0.004`), `xbrl-facts-extracted` (`$0.015`), `mcp-bundle-generated` (`$0.010`).
+   - **`ssl-ct-subdomain-recon-mcp`**: `actor-start` (`$0.005`), `domain-recon-completed` (`$0.020`), `subdomain-discovered` (`$0.0005`), `mcp-bundle-generated` (`$0.010`).
+   - **`github-bounty-oss-intel-mcp`**: `actor-start` (`$0.005`), `repo-analyzed` (`$0.015`), `intel-item-extracted` (`$0.002`), `mcp-bundle-generated` (`$0.010`).
+3. Set **Default Memory** to `256 MB` (or `512 MB` max) in **Settings** to maximize net margin.
+4. Run **1 test run** on Apify Cloud per Actor with default prefilled input and verify:
+   - `DATASET` items appear in the **Filings / Subdomains / OSS Intelligence** table view;
+   - `MCP_BUNDLE.md` and `PPE_LEDGER.json` appear in Key-Value Store;
+   - Real `Actor.charge()` events register in the Run Billing tab.
+5. Toggle **Public** and publish to **Apify Store** (categories: *Finance / Business* for SEC EDGAR, *Developer Tools / Cybersecurity* for SSL CT Recon, *Developer Tools / Open Source* for GitHub Bounty Intel).
+
+### Step 5: Verify Hosted MCP Endpoint (~30 seconds)
+Once published, every Actor is immediately callable via Apify's official MCP Server URL:
+```text
+https://mcp.apify.com/?actors=<your-username>/sec-edgar-filings-mcp,<your-username>/ssl-ct-subdomain-recon-mcp,<your-username>/github-bounty-oss-intel-mcp
+```
+Update `<your-apify-username>` in each Actor's `README.md` and `mcp_tool_schema.json` once your Apify username is finalized.
+
+---
+
+## 5. Operational Notes & Known Edge Cases
+- **Docker Base Image Registry Mirror**: Standard `Dockerfile` uses `FROM node:20-alpine`, which builds natively on Apify Cloud. In environments where `registry-1.docker.io` times out locally, pre-pull `public.ecr.aws/docker/library/node:20-alpine` and tag it as `node:20-alpine`.
+- **SEC EDGAR Rate Limits**: Strictly enforced at `<= 7.5 req/s` with automatic `429/5xx` exponential backoff and compliant `User-Agent`.
+- **`crt.sh` Transient Load Spikes**: Automatically retries twice and falls back to CertSpotter's public CT API (`certspotter_fallback`) so Actor runs remain resilient.
+- **GitHub API Unauthenticated Tier**: Unauthenticated runs share GitHub's `60 req/hr` core and `10 req/min` search limits. The Actor reads `x-ratelimit-*` headers and degrades gracefully if exhausted; passing `githubToken` unlocks `5,000 req/hr`.

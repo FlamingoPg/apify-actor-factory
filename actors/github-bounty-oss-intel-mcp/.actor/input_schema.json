@@ -1,0 +1,76 @@
+{
+  "title": "GitHub Bounty & OSS Pain-Point Intel MCP Input",
+  "description": "Configure target GitHub repositories, intelligence extraction mode (bounties, releases, pain_points, or full), reaction thresholds, and optional GitHub PAT for elevated rate limits.",
+  "type": "object",
+  "schemaVersion": 1,
+  "required": ["repos"],
+  "properties": {
+    "repos": {
+      "title": "Target GitHub Repositories",
+      "type": "array",
+      "description": "Repositories in 'owner/repo' format (e.g. apify/crawlee, calcom/cal.com, biomejs/biome).",
+      "editor": "stringList",
+      "default": ["apify/crawlee"],
+      "prefill": ["apify/crawlee"],
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+      }
+    },
+    "mode": {
+      "title": "Intelligence Mode",
+      "type": "string",
+      "description": "Select which intelligence stream to extract: cash bounties, releases, high-reaction pain points, or full combined report.",
+      "editor": "select",
+      "enum": ["bounties", "releases", "pain_points", "full"],
+      "enumTitles": [
+        "Cash Bounties & Rewards Only",
+        "Releases & Breaking Changes Only",
+        "High-Reaction Pain Points Only",
+        "Full Intelligence (Health + Bounties + Pain Points + Releases)"
+      ],
+      "default": "full"
+    },
+    "maxItemsPerRepo": {
+      "title": "Max Items Per Category Per Repo",
+      "type": "integer",
+      "description": "Maximum number of items to return per category (bounties, pain points, releases) for each repository.",
+      "editor": "number",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "minReactions": {
+      "title": "Minimum Reactions for Pain Points",
+      "type": "integer",
+      "description": "Minimum total GitHub reactions required for an open issue to qualify as a ranked pain point.",
+      "editor": "number",
+      "default": 1,
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "githubToken": {
+      "title": "GitHub Personal Access Token (Optional)",
+      "type": "string",
+      "description": "Optional read-only GitHub PAT to increase official API rate limit from 60 req/hr (unauthenticated) to 5,000 req/hr.",
+      "editor": "textfield",
+      "isSecret": true,
+      "default": ""
+    },
+    "outputFormat": {
+      "title": "Output Format",
+      "type": "string",
+      "description": "Choose structured JSON dataset items, LLM-ready Markdown MCP brief, or both.",
+      "editor": "select",
+      "enum": ["json", "mcp_markdown", "both"],
+      "enumTitles": [
+        "Structured JSON Only",
+        "LLM-Ready Markdown + JSON (MCP Optimized)",
+        "Both JSON & Markdown"
+      ],
+      "default": "mcp_markdown"
+    }
+  }
+}

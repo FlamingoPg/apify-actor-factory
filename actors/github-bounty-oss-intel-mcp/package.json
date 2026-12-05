@@ -1,0 +1,16 @@
+{
+  "name": "github-bounty-oss-intel-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "GitHub OSS cash bounties (Algora/Polar/labels), ranked user pain-point issues, release evolution & repo health MCP Actor.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "apify": "^3.4.0"
+  }
+}

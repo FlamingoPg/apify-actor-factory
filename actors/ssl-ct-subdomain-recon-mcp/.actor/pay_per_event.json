@@ -1,0 +1,27 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "B2B DevSecOps & Attack Surface MCP",
+  "events": {
+    "actor-start": {
+      "eventTitle": "Actor Run Start",
+      "eventDescription": "Charged once per Actor execution.",
+      "eventPriceUsd": 0.005
+    },
+    "domain-recon-completed": {
+      "eventTitle": "Root Domain Recon Summary",
+      "eventDescription": "Charged once per target root domain analyzed across public CT logs and RDAP registries.",
+      "eventPriceUsd": 0.02
+    },
+    "subdomain-discovered": {
+      "eventTitle": "Deduplicated Subdomain Asset Record",
+      "eventDescription": "Charged per unique subdomain/certificate posture record pushed to the dataset.",
+      "eventPriceUsd": 0.0005
+    },
+    "mcp-bundle-generated": {
+      "eventTitle": "MCP LLM-Ready DevSecOps Brief Generated",
+      "eventDescription": "Charged once per run when the Markdown attack-surface brief is written to MCP_BUNDLE.md.",
+      "eventPriceUsd": 0.01
+    }
+  }
+}

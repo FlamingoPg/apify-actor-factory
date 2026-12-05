@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "2025-03-26",
+  "name": "ssl_ct_subdomain_recon_mcp",
+  "title": "SSL Certificate Transparency Subdomain & RDAP Recon",
+  "description": "Discover external subdomains from public Certificate Transparency logs, audit SSL certificate issuer distribution, flag expiring certificates, and enrich with public RDAP registration metadata in JSON and LLM-ready Markdown.",
+  "apifyActor": {
+    "actorName": "ssl-ct-subdomain-recon-mcp",
+    "pricingModel": "PAY_PER_EVENT",
+    "mcpServerEndpoint": "https://mcp.apify.com/?actors=<your-username>/ssl-ct-subdomain-recon-mcp"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["domains"],
+    "properties": {
+      "domains": {
+        "type": "array",
+        "description": "Root domains to audit (e.g. ['example.com']).",
+        "items": { "type": "string" },
+        "minItems": 1,
+        "maxItems": 20
+      },
+      "includeExpired": {
+        "type": "boolean",
+        "description": "Include subdomains whose latest CT certificate is expired.",
+        "default": false
+      },
+      "expiryWarningDays": {
+        "type": "integer",
+        "description": "Number of days ahead to trigger certificate expiry warnings.",
+        "minimum": 1,
+        "maximum": 365,
+        "default": 30
+      },
+      "includeRdap": {
+        "type": "boolean",
+        "description": "Enrich root domains with public RDAP registration metadata.",
+        "default": true
+      },
+      "maxSubdomains": {
+        "type": "integer",
+        "description": "Max deduplicated subdomains returned per domain (1-1000).",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 100
+      },
+      "outputFormat": {
+        "type": "string",
+        "enum": ["json", "mcp_markdown", "both"],
+        "default": "mcp_markdown"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": ["generatedAt", "domains", "records", "summary"],
+    "properties": {
+      "generatedAt": { "type": "string", "format": "date-time" },
+      "domains": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "rootDomain": { "type": "string" },
+            "ctSource": { "type": "string" },
+            "stats": { "type": "object" },
+            "issuerDistribution": { "type": "array" },
+            "expiryAlerts": { "type": "array" },
+            "rdap": { "type": ["object", "null"] }
+          }
+        }
+      },
+      "records": { "type": "array" },
+      "markdown": { "type": ["string", "null"] },
+      "summary": {
+        "type": "object",
+        "properties": {
+          "domainsRequested": { "type": "integer" },
+          "domainsProcessed": { "type": "integer" },
+          "totalSubdomainsReturned": { "type": "integer" },
+          "totalExpiryAlerts": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

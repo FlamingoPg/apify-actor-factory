@@ -1,0 +1,91 @@
+{
+  "title": "SEC EDGAR Filings & XBRL MCP Input",
+  "description": "Configure target public company tickers (or 10-digit CIKs), SEC filing types, XBRL KPI extraction, Form 4 XML insider trade parsing, and output formatting.",
+  "type": "object",
+  "schemaVersion": 1,
+  "required": ["tickers"],
+  "properties": {
+    "tickers": {
+      "title": "Stock Tickers or CIKs",
+      "type": "array",
+      "description": "List of US public company stock tickers (e.g. AAPL, NVDA, MSFT) or 10-digit SEC CIK identifiers.",
+      "editor": "stringList",
+      "default": ["AAPL", "NVDA"],
+      "prefill": ["AAPL", "NVDA"],
+      "minItems": 1,
+      "maxItems": 25,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20
+      }
+    },
+    "formTypes": {
+      "title": "SEC Form Types",
+      "type": "array",
+      "description": "SEC form types to extract (e.g. 10-K, 10-Q, 8-K, 4, 13F-HR, DEF 14A).",
+      "editor": "stringList",
+      "default": ["10-K", "10-Q", "8-K", "4"],
+      "prefill": ["10-K", "10-Q", "8-K", "4"],
+      "minItems": 1,
+      "maxItems": 15,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20
+      }
+    },
+    "maxFilingsPerTicker": {
+      "title": "Max Filings Per Ticker",
+      "type": "integer",
+      "description": "Maximum number of recent matching SEC filings to return per ticker.",
+      "editor": "number",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "includeFactsSummary": {
+      "title": "Include XBRL Financial KPI Summary",
+      "type": "boolean",
+      "description": "Fetch official SEC XBRL companyfacts JSON to compute Revenue, Net Income, Operating Income, Cash, Assets, Liabilities, Equity, and EPS with YoY deltas.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "parseForm4Details": {
+      "title": "Parse Form 4 Insider XML Transactions",
+      "type": "boolean",
+      "description": "When Form 4 is included, fetch and parse official SEC XML documents to extract insider identity, role, transaction codes (Buy/Sell/Grant), share counts, prices, and estimated USD value.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "maxForm4ParsesPerTicker": {
+      "title": "Max Form 4 XML Parses Per Ticker",
+      "type": "integer",
+      "description": "Cap the number of Form 4 XML files fetched per ticker to keep runs fast and respectful of SEC rate limits.",
+      "editor": "number",
+      "default": 5,
+      "minimum": 0,
+      "maximum": 25
+    },
+    "outputFormat": {
+      "title": "Output Format",
+      "type": "string",
+      "description": "Choose pure structured JSON dataset records, LLM-ready Markdown MCP bundle, or both.",
+      "editor": "select",
+      "enum": ["json", "mcp_markdown", "both"],
+      "enumTitles": [
+        "Structured JSON Only",
+        "LLM-Ready Markdown + JSON (MCP Optimized)",
+        "Both JSON & Markdown"
+      ],
+      "default": "mcp_markdown"
+    },
+    "userAgent": {
+      "title": "Custom SEC User-Agent",
+      "type": "string",
+      "description": "Optional SEC-compliant User-Agent header in 'AppName/Version (contact@domain.com)' format. Defaults to a compliant factory identifier.",
+      "editor": "textfield",
+      "default": "ApifySecEdgarMcp/1.0 (ops@apify-actor-factory.io)"
+    }
+  }
+}

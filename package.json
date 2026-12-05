@@ -1,0 +1,17 @@
+{
+  "name": "apify-actor-factory",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "High-demand B2B & MCP-ready Apify Store Actor factory with Pay-Per-Event (PPE) billing standard.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "verify": "node scripts/verify_all_actors.mjs",
+    "smoke": "node scripts/live_smoke.mjs",
+    "smoke:docker": "node scripts/live_smoke.mjs --docker",
+    "sync:runtime": "node scripts/sync_runtime.mjs"
+  }
+}
