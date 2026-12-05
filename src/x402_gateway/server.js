@@ -162,6 +162,8 @@ export function createX402GatewayServer({
                 networkAlias: config.networkAlias,
                 asset: config.asset,
                 assetSymbol: config.assetSymbol,
+                facilitatorUrl: config.facilitatorUrl,
+                facilitatorAuthMode: config.facilitatorAuthMode,
                 payToConfigured: !config.isPlaceholderWallet,
                 endpointsCount: config.endpoints.length,
             });
@@ -343,6 +345,8 @@ if (isDirectRun) {
             port: config.port,
             network: config.network,
             asset: config.asset,
+            facilitatorUrl: config.facilitatorUrl,
+            facilitatorAuthMode: config.facilitatorAuthMode,
             payTo: config.payToAddress,
             isPlaceholderWallet: config.isPlaceholderWallet,
             discovery: `${config.publicBaseUrl}/.well-known/x402.json`,

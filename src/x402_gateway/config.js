@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CDP_FACILITATOR_URL } from './cdp_auth.js';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(__dirname, '..', '..');
 
@@ -156,9 +158,16 @@ export function loadGatewayConfig(overrides = {}) {
         overrides.publicBaseUrl || env.X402_PUBLIC_BASE_URL || `http://localhost:${port}`
     ).replace(/\/+$/, '');
 
-    const facilitatorUrl = String(
-        overrides.facilitatorUrl || env.X402_FACILITATOR_URL || 'https://x402.org/facilitator'
-    ).replace(/\/+$/, '');
+    const cdpApiKeyId = String(overrides.cdpApiKeyId ?? env.CDP_API_KEY_ID ?? '').trim() || null;
+    const cdpApiKeySecret = String(overrides.cdpApiKeySecret ?? env.CDP_API_KEY_SECRET ?? '').trim() || null;
+    const cdpAuthEnabled = Boolean(cdpApiKeyId && cdpApiKeySecret);
+    const facilitatorAuthMode = cdpAuthEnabled ? 'cdp_jwt' : 'unauthenticated';
+
+    const explicitFacilitatorUrl = String(
+        overrides.facilitatorUrl || env.X402_FACILITATOR_URL || ''
+    ).trim();
+    const defaultFacilitatorUrl = cdpAuthEnabled ? CDP_FACILITATOR_URL : 'https://x402.org/facilitator';
+    const facilitatorUrl = (explicitFacilitatorUrl || defaultFacilitatorUrl).replace(/\/+$/, '');
 
     const testBypassToken = String(
         overrides.testBypassToken ?? env.X402_TEST_BYPASS_TOKEN ?? ''
@@ -166,13 +175,14 @@ export function loadGatewayConfig(overrides = {}) {
 
     const endpoints = buildEndpointCatalog();
 
-    return {
+    const config = {
         serviceName: 'apify-actor-factory-x402-gateway',
         serviceVersion: '1.0.0',
         x402Version: 2,
         port,
         publicBaseUrl,
         facilitatorUrl,
+        facilitatorAuthMode,
         payToAddress,
         isPlaceholderWallet,
         network: networkConfig.network,
@@ -188,4 +198,14 @@ export function loadGatewayConfig(overrides = {}) {
         endpointsByPath: new Map(endpoints.map((ep) => [ep.path, ep])),
         endpointsByToolName: new Map(endpoints.map((ep) => [ep.mcpToolName, ep])),
     };
+
+    // Keep CDP credentials non-enumerable so JSON.stringify(config) can never leak secrets
+    Object.defineProperty(config, 'cdpCredentials', {
+        value: cdpAuthEnabled ? Object.freeze({ apiKeyId: cdpApiKeyId, apiKeySecret: cdpApiKeySecret }) : null,
+        enumerable: false,
+        writable: false,
+        configurable: false,
+    });
+
+    return config;
 }

@@ -1,0 +1,36 @@
+# Alternative Fly.io deployment config for Native x402 USDC Gateway
+# Set secrets via:
+#   fly secrets set X402_PAY_TO_ADDRESS=0x... X402_PUBLIC_BASE_URL=https://<app>.fly.dev \
+#     CDP_API_KEY_ID=... CDP_API_KEY_SECRET=...
+
+app = "apify-actor-factory-x402"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile.x402"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "4020"
+  X402_NETWORK = "eip155:8453"
+  X402_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402"
+
+[http_service]
+  internal_port = 4020
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

@@ -57,11 +57,15 @@ function main() {
 
     banner('2. x402 USDC Gateway Module Check');
     const x402Required = [
+        'src/x402_gateway/cdp_auth.js',
         'src/x402_gateway/config.js',
         'src/x402_gateway/middleware.js',
         'src/x402_gateway/discovery.js',
         'src/x402_gateway/server.js',
         'Dockerfile.x402',
+        'render.yaml',
+        'fly.toml',
+        'scripts/verify_live_x402.mjs',
     ];
     for (const rel of x402Required) {
         if (!existsSync(join(ROOT_DIR, rel))) {
@@ -82,6 +86,7 @@ function main() {
             'tests/ssl_ct_recon_actor.test.mjs',
             'tests/github_bounty_actor.test.mjs',
             'tests/x402_gateway.test.mjs',
+            'tests/cdp_auth_and_deploy.test.mjs',
         ],
         {
             cwd: ROOT_DIR,

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { buildCdpAuthHeaders } from './cdp_auth.js';
 
 /**
  * Standard HTTP 402 Payment Required middleware implementing the x402 protocol
@@ -238,10 +239,32 @@ export async function verifyAndSettlePayment({
         paymentRequirements: primaryRequirement,
     });
 
+    const verifyUrl = `${config.facilitatorUrl}/verify`;
+    const settleUrl = `${config.facilitatorUrl}/settle`;
+
+    const buildFacilitatorHeaders = (targetUrl) => {
+        const baseHeaders = {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+        };
+        if (config.facilitatorAuthMode === 'cdp_jwt' && config.cdpCredentials) {
+            return {
+                ...baseHeaders,
+                ...buildCdpAuthHeaders({
+                    apiKeyId: config.cdpCredentials.apiKeyId,
+                    apiKeySecret: config.cdpCredentials.apiKeySecret,
+                    targetUrl,
+                    method: 'POST',
+                }),
+            };
+        }
+        return baseHeaders;
+    };
+
     try {
-        const verifyResp = await fetchImpl(`${config.facilitatorUrl}/verify`, {
+        const verifyResp = await fetchImpl(verifyUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            headers: buildFacilitatorHeaders(verifyUrl),
             body: facilitatorRequestBody,
         });
         const verifyData = await verifyResp.json().catch(() => ({}));
@@ -255,9 +278,9 @@ export async function verifyAndSettlePayment({
             };
         }
 
-        const settleResp = await fetchImpl(`${config.facilitatorUrl}/settle`, {
+        const settleResp = await fetchImpl(settleUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            headers: buildFacilitatorHeaders(settleUrl),
             body: facilitatorRequestBody,
         });
         const settleData = await settleResp.json().catch(() => ({}));
