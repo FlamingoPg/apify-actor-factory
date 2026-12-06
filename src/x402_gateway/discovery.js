@@ -45,11 +45,11 @@ export function buildDiscoveryManifest(config, requestBaseUrl = null) {
         service: {
             name: config.serviceName,
             version: config.serviceVersion,
-            description: 'Pay-per-call B2B & MCP Intelligence APIs settled natively in USDC via HTTP 402 (SEC EDGAR XBRL/Form 4, DevSecOps SSL CT/RDAP Recon, GitHub Bounties & OSS Intel).',
+            description: 'Pay-per-call 10-endpoint B2B & AI-Agent MCP Intelligence Gateway settled natively in USDC via HTTP 402 (SEC EDGAR, SSL CT/RDAP, GitHub Intel, DNS/Email Security, Package CVE Supply-Chain, GLEIF KYB/LEI, DeFiLlama Protocol Risk, OpenAlex/arXiv Prior-Art, US Treasury/World Bank Macro, SSRF-Hardened Webpage-to-Markdown).',
             baseUrl,
             mcpEndpoint: `${baseUrl}/mcp`,
             healthEndpoint: `${baseUrl}/health`,
-            compliance: '100% official public APIs only (data.sec.gov, crt.sh/CertSpotter CT, rdap.org, api.github.com).',
+            compliance: '100% official public APIs only (data.sec.gov, crt.sh/CertSpotter, rdap.org, api.github.com, dns.google/cloudflare-dns.com, registry.npmjs.org, pypi.org, api.osv.dev, api.gleif.org, api.llama.fi, yields.llama.fi, api.openalex.org, export.arxiv.org, api.fiscaldata.treasury.gov, api.worldbank.org, plus SSRF-hardened public HTTP(S)).',
         },
         payment: {
             scheme: 'exact',

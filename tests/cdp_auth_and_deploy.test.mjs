@@ -266,7 +266,7 @@ test('Gateway automatically signs /verify and /settle with distinct CDP JWTs and
         // 3. verifyLiveX402Deployment passes with --require-cdp-auth against this server
         const liveReport = await verifyLiveX402Deployment({ baseUrl, requireCdpAuth: true });
         assert.equal(liveReport.ok, true, `Expected live check PASS: ${JSON.stringify(liveReport.checks)}`);
-        assert.equal(liveReport.passedCount, 5);
+        assert.equal(liveReport.passedCount, 12);
         assert.equal(liveReport.facilitatorAuthMode, 'cdp_jwt');
         assert.equal(liveReport.warnings.length, 0);
     } finally {
@@ -335,7 +335,7 @@ test('verifyLiveX402Deployment fails when server is misconfigured with placehold
     try {
         const report = await verifyLiveX402Deployment({ baseUrl });
         assert.equal(report.ok, false);
-        assert.equal(report.failedCount, 5);
+        assert.equal(report.failedCount, 12);
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }

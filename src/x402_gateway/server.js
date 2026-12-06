@@ -6,6 +6,14 @@ import { runSecEdgarExtraction } from '../../actors/sec-edgar-filings-mcp/src/co
 import { runSslCtRecon } from '../../actors/ssl-ct-subdomain-recon-mcp/src/core.js';
 import { runGithubOssIntel } from '../../actors/github-bounty-oss-intel-mcp/src/core.js';
 
+import { runDnsEmailSecurity } from './modules/dns_email_security.js';
+import { runPkgSupplyChain } from './modules/pkg_supply_chain.js';
+import { runEntityCompliance } from './modules/entity_compliance.js';
+import { runDefiProtocolRisk } from './modules/defi_protocol_risk.js';
+import { runArxivOpenAlexIntel } from './modules/arxiv_openalex_intel.js';
+import { runUsMacroTreasury } from './modules/us_macro_treasury.js';
+import { runWebpageMarkdown } from './modules/webpage_markdown.js';
+
 import { loadGatewayConfig } from './config.js';
 import { buildDiscoveryManifest } from './discovery.js';
 import { verifyAndSettlePayment } from './middleware.js';
@@ -182,6 +190,87 @@ function parseQueryParamsForEndpoint(endpointId, searchParams) {
         if (maxItems !== undefined) out.maxItemsPerRepo = maxItems;
         const minReactions = parseIntParam('minReactions');
         if (minReactions !== undefined) out.minReactions = minReactions;
+    } else if (endpointId === 'dns-email-security') {
+        const domains = splitCsv('domains');
+        if (domains) out.domains = domains;
+        const domain = searchParams.get('domain');
+        if (domain) out.domain = domain;
+        const checkDkim = parseBool('checkDkim');
+        if (checkDkim !== undefined) out.checkDkim = checkDkim;
+        const dkimSelectors = splitCsv('dkimSelectors');
+        if (dkimSelectors) out.dkimSelectors = dkimSelectors;
+    } else if (endpointId === 'pkg-supply-chain') {
+        const packages = splitCsv('packages');
+        if (packages) out.packages = packages;
+        const ecosystem = searchParams.get('ecosystem');
+        if (ecosystem) out.ecosystem = ecosystem;
+        const name = searchParams.get('name');
+        if (name) out.name = name;
+        const version = searchParams.get('version');
+        if (version) out.version = version;
+        const includeVulns = parseBool('includeVulnerabilities');
+        if (includeVulns !== undefined) out.includeVulnerabilities = includeVulns;
+        const maxVulns = parseIntParam('maxVulnsPerPackage');
+        if (maxVulns !== undefined) out.maxVulnsPerPackage = maxVulns;
+    } else if (endpointId === 'entity-compliance') {
+        const query = searchParams.get('query');
+        if (query) out.query = query;
+        const lei = searchParams.get('lei');
+        if (lei) out.lei = lei;
+        const ticker = searchParams.get('ticker');
+        if (ticker) out.ticker = ticker;
+        const includeRel = parseBool('includeRelationships');
+        if (includeRel !== undefined) out.includeRelationships = includeRel;
+        const includeSec = parseBool('includeSecCrossCheck');
+        if (includeSec !== undefined) out.includeSecCrossCheck = includeSec;
+        const maxMatches = parseIntParam('maxMatches');
+        if (maxMatches !== undefined) out.maxMatches = maxMatches;
+    } else if (endpointId === 'defi-protocol-risk') {
+        const protocol = searchParams.get('protocol');
+        if (protocol) out.protocol = protocol;
+        const protocols = splitCsv('protocols');
+        if (protocols) out.protocols = protocols;
+        const includeYieldPools = parseBool('includeYieldPools');
+        if (includeYieldPools !== undefined) out.includeYieldPools = includeYieldPools;
+        const maxPools = parseIntParam('maxPools');
+        if (maxPools !== undefined) out.maxPools = maxPools;
+        const minPoolTvlUsd = parseIntParam('minPoolTvlUsd');
+        if (minPoolTvlUsd !== undefined) out.minPoolTvlUsd = minPoolTvlUsd;
+    } else if (endpointId === 'arxiv-openalex-intel') {
+        const query = searchParams.get('query');
+        if (query) out.query = query;
+        const maxResults = parseIntParam('maxResults');
+        if (maxResults !== undefined) out.maxResults = maxResults;
+        const fromYear = parseIntParam('fromYear');
+        if (fromYear !== undefined) out.fromYear = fromYear;
+        const sortBy = searchParams.get('sortBy');
+        if (sortBy) out.sortBy = sortBy;
+        const sources = splitCsv('sources');
+        if (sources) out.sources = sources;
+    } else if (endpointId === 'us-macro-treasury') {
+        const country = searchParams.get('country');
+        if (country) out.country = country;
+        const includeTreasuryRates = parseBool('includeTreasuryRates');
+        if (includeTreasuryRates !== undefined) out.includeTreasuryRates = includeTreasuryRates;
+        const includeDebtTrend = parseBool('includeDebtTrend');
+        if (includeDebtTrend !== undefined) out.includeDebtTrend = includeDebtTrend;
+        const includeWorldBank = parseBool('includeWorldBank');
+        if (includeWorldBank !== undefined) out.includeWorldBank = includeWorldBank;
+        const indicators = splitCsv('indicators');
+        if (indicators) out.indicators = indicators;
+    } else if (endpointId === 'webpage-markdown') {
+        const url = searchParams.get('url');
+        if (url) out.url = url;
+        const includeLinks = parseBool('includeLinks');
+        if (includeLinks !== undefined) out.includeLinks = includeLinks;
+        const includeJsonLd = parseBool('includeJsonLd');
+        if (includeJsonLd !== undefined) out.includeJsonLd = includeJsonLd;
+        const mainContentOnly = parseBool('mainContentOnly');
+        if (mainContentOnly !== undefined) out.mainContentOnly = mainContentOnly;
+        const maxChars = parseIntParam('maxChars');
+        if (maxChars !== undefined) out.maxChars = maxChars;
+        const maxLinks = parseIntParam('maxLinks');
+        if (maxLinks !== undefined) out.maxLinks = maxLinks;
     }
 
     const outputFormat = searchParams.get('outputFormat');
@@ -236,6 +325,7 @@ export function createX402RequestHandler({
     configOptions = {},
     fetchImpl = fetch,
     facilitatorFetchImpl = fetch,
+    dnsLookupImpl = null,
     sleepImpl = undefined,
     nowImpl = undefined,
     handlers = null,
@@ -243,11 +333,20 @@ export function createX402RequestHandler({
 } = {}) {
     const config = configOverride || loadGatewayConfig(configOptions);
 
-    const coreHandlers = handlers || {
+    const defaultHandlers = {
         'sec-edgar': (input) => runSecEdgarExtraction(input, { fetchImpl, sleepImpl, nowImpl }),
         'ssl-recon': (input) => runSslCtRecon(input, { fetchImpl, sleepImpl, nowImpl }),
         'github-intel': (input) => runGithubOssIntel(input, { fetchImpl, sleepImpl, nowImpl }),
+        'dns-email-security': (input) => runDnsEmailSecurity(input, { fetchImpl, nowImpl }),
+        'pkg-supply-chain': (input) => runPkgSupplyChain(input, { fetchImpl, nowImpl }),
+        'entity-compliance': (input) => runEntityCompliance(input, { fetchImpl, nowImpl }),
+        'defi-protocol-risk': (input) => runDefiProtocolRisk(input, { fetchImpl, nowImpl }),
+        'arxiv-openalex-intel': (input) => runArxivOpenAlexIntel(input, { fetchImpl, nowImpl }),
+        'us-macro-treasury': (input) => runUsMacroTreasury(input, { fetchImpl, nowImpl }),
+        'webpage-markdown': (input) => runWebpageMarkdown(input, { fetchImpl, dnsLookupImpl, nowImpl }),
     };
+
+    const coreHandlers = handlers ? { ...defaultHandlers, ...handlers } : defaultHandlers;
 
     const handler = async (req, res) => {
         const method = String(req?.method || 'GET').toUpperCase();

@@ -3,7 +3,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "includeFiles": "actors/*/mcp_tool_schema.json"
+      "includeFiles": "{actors/*/mcp_tool_schema.json,src/x402_gateway/modules/*.js}"
     }
   },
   "rewrites": [

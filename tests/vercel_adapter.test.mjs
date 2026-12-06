@@ -200,7 +200,7 @@ test('api/index.js default handler serves /health, /.well-known/x402.json, /api/
         assert.equal(health.payToConfigured, true);
         assert.equal(health.facilitatorUrl, PAYAI_FACILITATOR_URL);
         assert.equal(health.facilitatorAuthMode, 'unauthenticated');
-        assert.equal(health.endpointsCount, 3);
+        assert.equal(health.endpointsCount, 10);
 
         // 2. GET /.well-known/x402.json defaults baseUrl to https://<x-forwarded-host>
         const manifestRes = createMockRes();
@@ -224,7 +224,7 @@ test('api/index.js default handler serves /health, /.well-known/x402.json, /api/
         assert.equal(manifest.payment.asset, BASE_USDC);
         assert.equal(manifest.payment.payTo, TEST_WALLET);
         assert.equal(manifest.payment.facilitatorUrl, PAYAI_FACILITATOR_URL);
-        assert.equal(manifest.endpoints.length, 3);
+        assert.equal(manifest.endpoints.length, 10);
         assert.equal(manifest.endpoints[0].url, 'https://x402-gateway.vercel.app/api/sec-edgar');
 
         // 2b. Falls back to https://<host> when x-forwarded-host is absent
@@ -287,7 +287,7 @@ test('api/index.js default handler serves /health, /.well-known/x402.json, /api/
         const mcpPreParsed = mcpPreParsedRes.getJson();
         assert.equal(mcpPreParsed.jsonrpc, '2.0');
         assert.equal(mcpPreParsed.id, 42);
-        assert.equal(mcpPreParsed.result.tools.length, 3);
+        assert.equal(mcpPreParsed.result.tools.length, 10);
         assert.equal(mcpPreParsed.result.tools[0].name, 'sec_edgar_filings_mcp');
         assert.equal(mcpPreParsed.result.tools[0].annotations.x402Network, 'eip155:8453');
         assert.equal(mcpPreParsed.result.tools[0].annotations.x402Asset, BASE_USDC);
@@ -309,7 +309,7 @@ test('api/index.js default handler serves /health, /.well-known/x402.json, /api/
         assert.equal(mcpStreamRes.statusCode, 200);
         const mcpStream = mcpStreamRes.getJson();
         assert.equal(mcpStream.id, 99);
-        assert.equal(mcpStream.result.tools.length, 3);
+        assert.equal(mcpStream.result.tools.length, 10);
 
         // 6. POST /mcp tools/list works with raw string & Buffer req.body and rejects malformed Vercel getter cleanly
         const mcpStringRes = createMockRes();
@@ -555,7 +555,7 @@ test('api/index.js works end-to-end when mounted on a standard Node http.Server'
         assert.equal(mcpRes.status, 200);
         const mcpBody = await mcpRes.json();
         assert.equal(mcpBody.id, 'http-1');
-        assert.equal(mcpBody.result.tools.length, 3);
+        assert.equal(mcpBody.result.tools.length, 10);
 
         const secRes = await fetch(`${baseUrl}/api/sec-edgar`, {
             method: 'POST',

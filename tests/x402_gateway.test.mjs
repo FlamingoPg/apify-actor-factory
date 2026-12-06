@@ -170,14 +170,26 @@ test('GET /.well-known/x402.json exposes Bazaar & payapi.market discovery manife
         assert.equal(manifest.payment.payTo, TEST_WALLET);
         assert.equal(manifest.discovery.bazaarCompatible, true);
         assert.equal(manifest.discovery.payApiMarketCompatible, true);
-        assert.equal(manifest.endpoints.length, 3);
+        assert.equal(manifest.endpoints.length, 10);
 
         const paths = manifest.endpoints.map((e) => e.path).sort();
-        assert.deepEqual(paths, ['/api/github-intel', '/api/sec-edgar', '/api/ssl-recon']);
+        assert.deepEqual(paths, [
+            '/api/arxiv-openalex-intel',
+            '/api/defi-protocol-risk',
+            '/api/dns-email-security',
+            '/api/entity-compliance',
+            '/api/github-intel',
+            '/api/pkg-supply-chain',
+            '/api/sec-edgar',
+            '/api/ssl-recon',
+            '/api/us-macro-treasury',
+            '/api/webpage-markdown',
+        ]);
 
         for (const ep of manifest.endpoints) {
             assert.ok(ep.inputSchema?.properties);
             assert.ok(ep.outputSchema?.properties);
+            assert.ok(Number(ep.pricing.priceUsd) <= 0.10, `${ep.path} must be priced <= $0.10 USDC`);
             assert.equal(ep.accepts[0].payTo, TEST_WALLET);
             assert.equal(ep.accepts[0].scheme, 'exact');
         }
@@ -186,13 +198,20 @@ test('GET /.well-known/x402.json exposes Bazaar & payapi.market discovery manife
     }
 });
 
-test('Unpaid requests to all 3 endpoints return standard HTTP 402 Payment Required + PAYMENT-REQUIRED header', async () => {
+test('Unpaid requests to all 10 endpoints return standard HTTP 402 Payment Required + PAYMENT-REQUIRED header', async () => {
     const gw = await startEphemeralGateway();
     try {
         const expectations = [
             { path: '/api/sec-edgar', atomic: '50000', usd: '0.05' },
             { path: '/api/ssl-recon', atomic: '30000', usd: '0.03' },
             { path: '/api/github-intel', atomic: '40000', usd: '0.04' },
+            { path: '/api/dns-email-security', atomic: '20000', usd: '0.02' },
+            { path: '/api/pkg-supply-chain', atomic: '30000', usd: '0.03' },
+            { path: '/api/entity-compliance', atomic: '50000', usd: '0.05' },
+            { path: '/api/defi-protocol-risk', atomic: '40000', usd: '0.04' },
+            { path: '/api/arxiv-openalex-intel', atomic: '40000', usd: '0.04' },
+            { path: '/api/us-macro-treasury', atomic: '30000', usd: '0.03' },
+            { path: '/api/webpage-markdown', atomic: '20000', usd: '0.02' },
         ];
 
         for (const exp of expectations) {
@@ -397,7 +416,7 @@ test('POST /mcp allows free tools/list discovery and enforces x402 payment on to
         });
         assert.equal(listRes.status, 200);
         const listBody = await listRes.json();
-        assert.equal(listBody.result.tools.length, 3);
+        assert.equal(listBody.result.tools.length, 10);
         assert.equal(listBody.result.tools[0].annotations.x402Network, 'eip155:8453');
 
         // Unpaid tools/call -> 402

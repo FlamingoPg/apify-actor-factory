@@ -8,10 +8,17 @@ import { decodeBase64Json } from '../src/x402_gateway/middleware.js';
 export const BASE_MAINNET_NETWORK = 'eip155:8453';
 export const BASE_MAINNET_USDC = NETWORK_CONFIGS[BASE_MAINNET_NETWORK].asset;
 
-const EXPECTED_ENDPOINTS = [
+export const EXPECTED_ENDPOINTS = [
     { path: '/api/sec-edgar', amountAtomic: '50000', priceUsd: '0.05', sampleBody: { tickers: ['AAPL'] } },
     { path: '/api/ssl-recon', amountAtomic: '30000', priceUsd: '0.03', sampleBody: { domains: ['iana.org'] } },
     { path: '/api/github-intel', amountAtomic: '40000', priceUsd: '0.04', sampleBody: { repos: ['apify/crawlee'] } },
+    { path: '/api/dns-email-security', amountAtomic: '20000', priceUsd: '0.02', sampleBody: { domains: ['cloudflare.com'] } },
+    { path: '/api/pkg-supply-chain', amountAtomic: '30000', priceUsd: '0.03', sampleBody: { packages: [{ ecosystem: 'npm', name: 'lodash' }] } },
+    { path: '/api/entity-compliance', amountAtomic: '50000', priceUsd: '0.05', sampleBody: { query: 'Apple Inc.' } },
+    { path: '/api/defi-protocol-risk', amountAtomic: '40000', priceUsd: '0.04', sampleBody: { protocol: 'aave' } },
+    { path: '/api/arxiv-openalex-intel', amountAtomic: '40000', priceUsd: '0.04', sampleBody: { query: 'retrieval augmented generation' } },
+    { path: '/api/us-macro-treasury', amountAtomic: '30000', priceUsd: '0.03', sampleBody: { country: 'USA' } },
+    { path: '/api/webpage-markdown', amountAtomic: '20000', priceUsd: '0.02', sampleBody: { url: 'https://example.com' } },
 ];
 
 function isValidNonPlaceholderEvmAddress(addr) {
@@ -100,6 +107,7 @@ export async function verifyLiveX402Deployment({
             && healthBody?.network === BASE_MAINNET_NETWORK
             && healthBody?.asset === BASE_MAINNET_USDC
             && healthBody?.payToConfigured === true
+            && healthBody?.endpointsCount === EXPECTED_ENDPOINTS.length
             && ['cdp_jwt', 'unauthenticated'].includes(healthBody?.facilitatorAuthMode)
             && (!requireCdpAuth || healthBody?.facilitatorAuthMode === 'cdp_jwt')
             && !leaksSecret;
@@ -108,8 +116,8 @@ export async function verifyLiveX402Deployment({
             'GET /health',
             healthOk,
             healthOk
-                ? `HTTP 200, network=${healthBody.network}, auth=${healthBody.facilitatorAuthMode}, payToConfigured=true`
-                : `status=${healthRes.status}, network=${healthBody?.network}, asset=${healthBody?.asset}, payToConfigured=${healthBody?.payToConfigured}, auth=${healthBody?.facilitatorAuthMode}${leaksSecret ? ', SECRET_LEAK!' : ''}`
+                ? `HTTP 200, network=${healthBody.network}, endpoints=${healthBody.endpointsCount}, auth=${healthBody.facilitatorAuthMode}, payToConfigured=true`
+                : `status=${healthRes.status}, network=${healthBody?.network}, asset=${healthBody?.asset}, endpoints=${healthBody?.endpointsCount}, payToConfigured=${healthBody?.payToConfigured}, auth=${healthBody?.facilitatorAuthMode}${leaksSecret ? ', SECRET_LEAK!' : ''}`
         );
 
         if (healthBody?.facilitatorAuthMode === 'unauthenticated') {
@@ -134,7 +142,8 @@ export async function verifyLiveX402Deployment({
         manifestPayTo = manifest?.payment?.payTo || null;
 
         const endpointPaths = new Set((manifest?.endpoints || []).map((ep) => ep.path));
-        const hasAllEndpoints = EXPECTED_ENDPOINTS.every((exp) => endpointPaths.has(exp.path));
+        const hasAllEndpoints = endpointPaths.size === EXPECTED_ENDPOINTS.length
+            && EXPECTED_ENDPOINTS.every((exp) => endpointPaths.has(exp.path));
         const walletValid = isValidNonPlaceholderEvmAddress(manifestPayTo);
 
         const manifestOk = manifestRes.status === 200
@@ -156,7 +165,7 @@ export async function verifyLiveX402Deployment({
         addCheck('GET /.well-known/x402.json', false, `Request failed: ${err.message}`);
     }
 
-    // 3. Probe all 3 paid endpoints for authentic HTTP 402 + Base USDC + Bazaar metadata
+    // 3. Probe all 10 paid endpoints for authentic HTTP 402 + Base USDC + Bazaar metadata
     for (const exp of EXPECTED_ENDPOINTS) {
         try {
             const res = await fetchWithTimeout(
