@@ -1,0 +1,20 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "YouTube Transcript & Clean Markdown Batch Output",
+  "description": "Timestamped YouTube transcripts, chapter-aligned clean Markdown with YAML frontmatter, SRT subtitles, and video metadata.",
+  "type": "object",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "All extracted YouTube transcripts",
+      "description": "Complete dataset of extracted YouTube videos with timestamped segments, chapter-aligned Markdown, SRT subtitles, word/token counts, and metadata.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "overview": {
+      "type": "string",
+      "title": "Transcripts overview table",
+      "description": "Clean overview table of extracted videos with title, channel, language, auto-generated flag, duration, word count, and estimated LLM tokens.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}

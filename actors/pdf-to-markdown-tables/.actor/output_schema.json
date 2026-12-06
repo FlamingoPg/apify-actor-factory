@@ -1,0 +1,20 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Fast PDF to Markdown & Table Extractor Output",
+  "description": "Structure-preserving Markdown, coordinate-extracted JSON & GFM tables, overlap-aware RAG chunks, and PDF metadata.",
+  "type": "object",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "All extracted PDF documents",
+      "description": "Complete dataset of converted PDF documents including clean Markdown, structured tables, RAG chunks, page counts, and metadata.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "overview": {
+      "type": "string",
+      "title": "Extracted PDFs overview table",
+      "description": "Clean overview table of processed PDFs with filename, status, page counts, extracted table count, word count, estimated tokens, and source URL.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}

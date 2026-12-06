@@ -1,0 +1,20 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Unified ATS Career-Site Jobs Scraper Output",
+  "description": "Normalized real-time B2B job postings extracted from Greenhouse, Lever, Ashby, SmartRecruiters, and Workday.",
+  "type": "object",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "All normalized job postings",
+      "description": "Complete dataset of normalized ATS job postings including salary ranges, remote classification, tech-stack tags, and Markdown descriptions.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "overview": {
+      "type": "string",
+      "title": "Jobs overview table",
+      "description": "Clean overview table of scraped jobs with company, ATS platform, title, department, location, remote type, salary, tech stack, and apply link.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}

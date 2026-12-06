@@ -1,0 +1,20 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Shopify & WooCommerce Store Intelligence Output",
+  "description": "E-commerce store intelligence records with platform, theme, catalog SKU & price stats, installed apps & ad pixels, maturity score, and B2B contact leads.",
+  "type": "object",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "All store intelligence records",
+      "description": "Complete dataset of analyzed Shopify and WooCommerce stores including full catalog samples, price statistics, detected apps/pixels, and contact leads.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "overview": {
+      "type": "string",
+      "title": "Store intelligence overview table",
+      "description": "Clean overview table of analyzed stores with platform, estimated tier, maturity score, SKU counts, median price, app count, and primary email.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}

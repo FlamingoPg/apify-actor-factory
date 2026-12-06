@@ -145,6 +145,7 @@ for (const actorName of EXPECTED_STORE_ACTORS) {
         const requiredFiles = [
             '.actor/actor.json',
             '.actor/input_schema.json',
+            '.actor/output_schema.json',
             '.actor/pay_per_event.json',
             'Dockerfile',
             'package.json',
@@ -166,8 +167,20 @@ for (const actorName of EXPECTED_STORE_ACTORS) {
         assert.ok(actorJson.title && actorJson.title.length >= 10);
         assert.ok(actorJson.description && actorJson.description.length >= 30);
         assert.equal(actorJson.input, './input_schema.json');
+        assert.equal(actorJson.output, './output_schema.json');
         assert.equal(actorJson.dockerfile, '../Dockerfile');
-        assert.ok(actorJson.storages?.dataset?.views);
+        assert.equal(actorJson.storages?.dataset?.actorSpecification, 1);
+        assert.ok(actorJson.storages?.dataset?.views?.overview);
+
+        const outputSchema = readJson(join(dir, '.actor/output_schema.json'));
+        assert.equal(outputSchema.actorOutputSchemaVersion, 1);
+        assert.equal(outputSchema.type, 'object');
+        assert.ok(outputSchema.title && outputSchema.title.length >= 10);
+        assert.ok(outputSchema.description && outputSchema.description.length >= 20);
+        assert.equal(outputSchema.properties?.results?.type, 'string');
+        assert.equal(outputSchema.properties?.results?.template, '{{links.apiDefaultDatasetUrl}}/items');
+        assert.equal(outputSchema.properties?.overview?.type, 'string');
+        assert.equal(outputSchema.properties?.overview?.template, '{{links.apiDefaultDatasetUrl}}/items?view=overview');
 
         const inputSchema = readJson(join(dir, '.actor/input_schema.json'));
         assert.equal(inputSchema.schemaVersion, 1);

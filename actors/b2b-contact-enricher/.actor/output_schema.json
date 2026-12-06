@@ -1,0 +1,20 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "B2B Website Contact & Tech-Stack Enricher Output",
+  "description": "Enriched B2B company contact records with DNS-verified business emails, phones, social profiles, JSON-LD company metadata, and detected tech stacks.",
+  "type": "object",
+  "properties": {
+    "results": {
+      "type": "string",
+      "title": "All enriched B2B company records",
+      "description": "Complete dataset of enriched company domains including verified emails, MX/SPF/DMARC diagnostics, phones, social links, and 60+ detected technologies.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "overview": {
+      "type": "string",
+      "title": "B2B enrichment overview table",
+      "description": "Clean overview table of enriched domains with primary business email, deliverability status, mail provider, LinkedIn, and tech stack.",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}
