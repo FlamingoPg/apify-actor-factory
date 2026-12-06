@@ -1,0 +1,12 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "AI / RAG Document Processing & Data Pipelines",
+  "events": {
+    "pdf-extracted": {
+      "eventTitle": "PDF Extracted to Markdown & Tables",
+      "eventDescription": "Charged once per successfully processed PDF converted into clean Markdown, structured JSON & GFM tables, metadata, and overlap-aware RAG chunks.",
+      "eventPriceUsd": 0.0025
+    }
+  }
+}

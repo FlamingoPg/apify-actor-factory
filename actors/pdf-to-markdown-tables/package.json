@@ -1,0 +1,19 @@
+{
+  "name": "pdf-to-markdown-tables",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Fast PDF / Document-to-Markdown & Table Extractor (AI/RAG Ready) with coordinate-aware layout reconstruction, structured JSON + GFM tables, overlap-aware RAG chunks, and strict SSRF protection.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js",
+    "smoke:live": "NODE_USE_ENV_PROXY=1 node test/smoke.live.js"
+  },
+  "dependencies": {
+    "apify": "^3.4.0",
+    "pdfjs-dist": "^5.0.0"
+  }
+}

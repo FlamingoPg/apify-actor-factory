@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "2025-03-26",
+  "name": "pdf_to_markdown_tables",
+  "title": "Fast PDF to Markdown & Table Extractor (AI/RAG Ready)",
+  "description": "Deterministically convert batches of PDF URLs or base64 PDFs into clean, structure-preserving Markdown, coordinate-extracted JSON & GFM tables, overlap-aware RAG chunks, and PDF metadata.",
+  "apifyActor": {
+    "actorName": "pdf-to-markdown-tables",
+    "pricingModel": "PAY_PER_EVENT",
+    "mcpServerEndpoint": "https://mcp.apify.com/?actors=<your-username>/pdf-to-markdown-tables"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "pdfUrls": {
+        "type": "array",
+        "description": "Array of public HTTP/HTTPS PDF URLs to fetch and convert.",
+        "items": { "type": "string" }
+      },
+      "inlineBase64Pdfs": {
+        "type": "array",
+        "description": "Optional inline base64-encoded PDFs [{ filename, base64 }] for private workflows.",
+        "items": {
+          "type": "object",
+          "required": ["filename", "base64"],
+          "properties": {
+            "filename": { "type": "string" },
+            "base64": { "type": "string" }
+          }
+        }
+      },
+      "maxFileSizeMb": { "type": "number", "default": 25, "minimum": 1, "maximum": 100 },
+      "maxPages": { "type": "integer", "default": 100, "minimum": 1, "maximum": 1000 },
+      "extractTables": { "type": "boolean", "default": true },
+      "chunkSizeChars": { "type": "integer", "default": 1500, "minimum": 200, "maximum": 32000 },
+      "chunkOverlapChars": { "type": "integer", "default": 150, "minimum": 0, "maximum": 4000 },
+      "includePageBreakdown": { "type": "boolean", "default": true },
+      "concurrency": { "type": "integer", "default": 4, "minimum": 1, "maximum": 16 }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": ["sourceUrl", "filename", "pageCount", "processedPages", "markdown", "plainText", "tables", "tableCount", "chunks", "wordCount", "estimatedTokens", "extractedAt"],
+    "properties": {
+      "sourceUrl": { "type": "string" },
+      "filename": { "type": "string" },
+      "pageCount": { "type": "integer" },
+      "processedPages": { "type": "integer" },
+      "title": { "type": ["string", "null"] },
+      "author": { "type": ["string", "null"] },
+      "creationDate": { "type": ["string", "null"] },
+      "markdown": { "type": "string" },
+      "plainText": { "type": "string" },
+      "tables": { "type": "array" },
+      "tableCount": { "type": "integer" },
+      "chunks": { "type": "array" },
+      "pages": { "type": "array" },
+      "wordCount": { "type": "integer" },
+      "estimatedTokens": { "type": "integer" },
+      "extractedAt": { "type": "string", "format": "date-time" }
+    }
+  }
+}
