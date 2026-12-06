@@ -12,25 +12,33 @@ const CANONICAL_RUNTIME = readFileSync(
     'utf8'
 );
 
-const EXPECTED_ACTORS = [
+const EXPECTED_MCP_ACTORS = [
     'sec-edgar-filings-mcp',
     'ssl-ct-subdomain-recon-mcp',
     'github-bounty-oss-intel-mcp',
+];
+
+const EXPECTED_STORE_ACTORS = [
+    'ats-jobs-scraper',
+    'b2b-contact-enricher',
+    'pdf-to-markdown-tables',
+    'shopify-store-intel',
+    'youtube-transcript-batch',
 ];
 
 function readJson(filePath) {
     return JSON.parse(readFileSync(filePath, 'utf8'));
 }
 
-test('factory contains all 3 expected vertical actors', () => {
+test('factory contains all 8 expected actors (3 MCP vertical + 5 Apify Store actors)', () => {
     const dirs = readdirSync(ACTORS_DIR, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name)
         .sort();
-    assert.deepEqual(dirs, [...EXPECTED_ACTORS].sort());
+    assert.deepEqual(dirs, [...EXPECTED_MCP_ACTORS, ...EXPECTED_STORE_ACTORS].sort());
 });
 
-for (const actorName of EXPECTED_ACTORS) {
+for (const actorName of EXPECTED_MCP_ACTORS) {
     test(`[${actorName}] conforms to Apify Store v1 + PPE + MCP factory standard`, () => {
         const dir = join(ACTORS_DIR, actorName);
         const requiredFiles = [
@@ -128,5 +136,65 @@ for (const actorName of EXPECTED_ACTORS) {
         assert.ok(readme.length > 500, 'README.md should be detailed Apify Store copy');
         assert.match(readme, /Pay-Per-Event/i);
         assert.match(readme, /mcp\.apify\.com/i);
+    });
+}
+
+for (const actorName of EXPECTED_STORE_ACTORS) {
+    test(`[${actorName}] conforms to Apify Store v1 + PPE standalone actor standard`, () => {
+        const dir = join(ACTORS_DIR, actorName);
+        const requiredFiles = [
+            '.actor/actor.json',
+            '.actor/input_schema.json',
+            '.actor/pay_per_event.json',
+            'Dockerfile',
+            'package.json',
+            'README.md',
+            'src/main.js',
+        ];
+
+        for (const rel of requiredFiles) {
+            assert.equal(
+                existsSync(join(dir, rel)),
+                true,
+                `Missing required file ${rel} in ${actorName}`
+            );
+        }
+
+        const actorJson = readJson(join(dir, '.actor/actor.json'));
+        assert.equal(actorJson.actorSpecification, 1);
+        assert.equal(actorJson.name, actorName);
+        assert.ok(actorJson.title && actorJson.title.length >= 10);
+        assert.ok(actorJson.description && actorJson.description.length >= 30);
+        assert.equal(actorJson.input, './input_schema.json');
+        assert.equal(actorJson.dockerfile, '../Dockerfile');
+        assert.ok(actorJson.storages?.dataset?.views);
+
+        const inputSchema = readJson(join(dir, '.actor/input_schema.json'));
+        assert.equal(inputSchema.schemaVersion, 1);
+        assert.equal(inputSchema.type, 'object');
+        assert.ok(inputSchema.properties && Object.keys(inputSchema.properties).length >= 3);
+
+        const ppe = readJson(join(dir, '.actor/pay_per_event.json'));
+        assert.equal(ppe.pricingModel, 'PAY_PER_EVENT');
+        assert.equal(ppe.currency, 'USD');
+        assert.ok(Object.keys(ppe.events || {}).length >= 1);
+        for (const [evName, evDef] of Object.entries(ppe.events)) {
+            assert.ok(evDef.eventTitle, `${actorName}:${evName} missing eventTitle`);
+            assert.equal(typeof evDef.eventPriceUsd, 'number');
+            assert.ok(evDef.eventPriceUsd > 0 && evDef.eventPriceUsd < 5);
+        }
+
+        const pkg = readJson(join(dir, 'package.json'));
+        assert.equal(pkg.name, actorName);
+        assert.equal(pkg.type, 'module');
+        assert.ok(pkg.dependencies?.apify, `${actorName}/package.json must declare apify SDK dependency`);
+
+        const dockerfile = readFileSync(join(dir, 'Dockerfile'), 'utf8');
+        assert.match(dockerfile, /FROM\s+(node:2[02]|apify\/actor-node:2[02])/);
+        assert.match(dockerfile, /CMD\s+\["node",\s*"src\/main\.js"\]/);
+
+        const readme = readFileSync(join(dir, 'README.md'), 'utf8');
+        assert.ok(readme.length > 500, `${actorName}/README.md should be detailed Apify Store copy`);
+        assert.match(readme, /Pay-Per-Event/i);
     });
 }

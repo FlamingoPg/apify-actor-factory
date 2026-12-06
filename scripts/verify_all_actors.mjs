@@ -24,7 +24,8 @@ function inspectActors() {
         const actorJson = JSON.parse(readFileSync(join(dir, '.actor/actor.json'), 'utf8'));
         const inputSchema = JSON.parse(readFileSync(join(dir, '.actor/input_schema.json'), 'utf8'));
         const ppe = JSON.parse(readFileSync(join(dir, '.actor/pay_per_event.json'), 'utf8'));
-        const mcp = JSON.parse(readFileSync(join(dir, 'mcp_tool_schema.json'), 'utf8'));
+        const mcpPath = join(dir, 'mcp_tool_schema.json');
+        const mcp = existsSync(mcpPath) ? JSON.parse(readFileSync(mcpPath, 'utf8')) : null;
 
         const eventCount = Object.keys(ppe.events || {}).length;
         const propCount = Object.keys(inputSchema.properties || {}).length;
@@ -36,7 +37,7 @@ function inspectActors() {
             spec: `v${actorJson.actorSpecification}`,
             inputs: propCount,
             ppeEvents: eventCount,
-            mcpTool: mcp.name,
+            mcpTool: mcp ? mcp.name : '(apify-store)',
             dockerfile: hasDockerfile ? 'OK' : 'MISSING',
             readme: hasReadme ? 'OK' : 'MISSING',
         });
