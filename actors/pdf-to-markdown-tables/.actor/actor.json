@@ -1,0 +1,52 @@
+{
+  "actorSpecification": 1,
+  "name": "pdf-to-markdown-tables",
+  "title": "Fast PDF to Markdown & Table Extractor (AI/RAG Ready)",
+  "description": "Deterministically convert batches of PDF URLs or base64 PDFs into clean, structure-preserving Markdown, coordinate-extracted JSON & GFM tables, overlap-aware RAG chunks, and PDF metadata. Zero browser overhead, strict SSRF guardrails, ready for n8n, Dify, LangChain, and MCP pipelines.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-rag-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "Extracted PDF Markdown, Tables & RAG Chunks",
+      "views": {
+        "overview": {
+          "title": "Extracted PDFs Overview",
+          "transformation": {
+            "fields": [
+              "filename",
+              "status",
+              "title",
+              "processedPages",
+              "pageCount",
+              "tableCount",
+              "wordCount",
+              "estimatedTokens",
+              "sourceUrl",
+              "extractedAt"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "filename": { "label": "Filename", "format": "text" },
+              "status": { "label": "Status", "format": "text" },
+              "title": { "label": "Title", "format": "text" },
+              "processedPages": { "label": "Pages Processed", "format": "number" },
+              "pageCount": { "label": "Total Pages", "format": "number" },
+              "tableCount": { "label": "Tables", "format": "number" },
+              "wordCount": { "label": "Words", "format": "number" },
+              "estimatedTokens": { "label": "Est. Tokens", "format": "number" },
+              "sourceUrl": { "label": "Source URL", "format": "link" },
+              "extractedAt": { "label": "Extracted At", "format": "date" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

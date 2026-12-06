@@ -1,0 +1,92 @@
+{
+  "title": "Fast PDF to Markdown & Table Extractor Input",
+  "description": "Provide public HTTP/HTTPS PDF URLs and/or inline base64-encoded PDFs (ideal for private n8n/Make/Dify workflows) to extract clean Markdown, structured tables, metadata, and overlap-aware RAG chunks.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "pdfUrls": {
+      "title": "PDF URLs",
+      "type": "array",
+      "description": "Batch of public HTTP/HTTPS PDF URLs to fetch and convert. Protected by strict SSRF guardrails (private, loopback, and metadata IPs are blocked).",
+      "editor": "stringList",
+      "default": [
+        "https://arxiv.org/pdf/1706.03762.pdf"
+      ],
+      "prefill": [
+        "https://arxiv.org/pdf/1706.03762.pdf"
+      ],
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 2048
+      }
+    },
+    "inlineBase64Pdfs": {
+      "title": "Inline Base64 PDFs (Private / n8n Workflows)",
+      "type": "array",
+      "description": "Optional array of inline PDF objects formatted as [{ \"filename\": \"report.pdf\", \"base64\": \"JVBERi0x...\" }] for private files passed from n8n, Make, Zapier, or Dify without public URLs.",
+      "editor": "json",
+      "default": [],
+      "prefill": []
+    },
+    "maxFileSizeMb": {
+      "title": "Max File Size (MB)",
+      "type": "number",
+      "description": "Maximum allowed PDF file size in megabytes. Downloads exceeding this limit are aborted before buffering.",
+      "editor": "number",
+      "default": 25,
+      "minimum": 1,
+      "maximum": 100
+    },
+    "maxPages": {
+      "title": "Max Pages Per PDF",
+      "type": "integer",
+      "description": "Maximum number of pages to extract per PDF document.",
+      "editor": "number",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "extractTables": {
+      "title": "Extract Tables (JSON + GFM Markdown)",
+      "type": "boolean",
+      "description": "Detect aligned tabular grids via (x, y) column clustering and emit both structured JSON tables ({ page, headers, rows }) and GitHub-Flavored Markdown tables.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "chunkSizeChars": {
+      "title": "RAG Chunk Size (Characters)",
+      "type": "integer",
+      "description": "Target maximum size in characters for each AI/RAG chunk.",
+      "editor": "number",
+      "default": 1500,
+      "minimum": 200,
+      "maximum": 32000
+    },
+    "chunkOverlapChars": {
+      "title": "RAG Chunk Overlap (Characters)",
+      "type": "integer",
+      "description": "Character overlap preserved between consecutive RAG chunks for seamless retrieval context.",
+      "editor": "number",
+      "default": 150,
+      "minimum": 0,
+      "maximum": 4000
+    },
+    "includePageBreakdown": {
+      "title": "Include Per-Page Breakdown",
+      "type": "boolean",
+      "description": "Include an array of per-page Markdown, plain text, tables, and token estimates in each dataset item.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "concurrency": {
+      "title": "Batch Concurrency",
+      "type": "integer",
+      "description": "Number of PDFs fetched and processed concurrently.",
+      "editor": "number",
+      "default": 4,
+      "minimum": 1,
+      "maximum": 16
+    }
+  }
+}
