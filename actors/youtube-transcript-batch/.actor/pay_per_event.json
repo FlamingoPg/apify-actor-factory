@@ -1,0 +1,12 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "AI / RAG Data & Content Automation",
+  "events": {
+    "video-transcribed": {
+      "eventTitle": "YouTube Video Transcribed",
+      "eventDescription": "Charged once per YouTube video successfully transcribed with metadata, chapter alignment, and clean Markdown output ($2.50 per 1,000 videos).",
+      "eventPriceUsd": 0.0025
+    }
+  }
+}
