@@ -1,0 +1,90 @@
+{
+  "actorSpecification": 1,
+  "name": "shopify-store-intel",
+  "title": "Shopify & WooCommerce Store Leads & Catalog Intelligence",
+  "description": "Analyze any list of Shopify or WooCommerce store URLs to extract store platform, theme, currency, catalog SKU counts, price distribution (min/median/max/avg), top products & collections, 30+ installed ecommerce apps & ad pixels (Klaviyo, Recharge, Yotpo, Judge.me, Gorgias, Meta Pixel, TikTok Pixel, etc.), store maturity score, and B2B contact leads (emails, phones, social profiles).",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "Shopify & WooCommerce Store Intelligence Records",
+      "views": {
+        "overview": {
+          "title": "Store Intelligence Overview",
+          "transformation": {
+            "fields": [
+              "domain",
+              "storeName",
+              "platform",
+              "estimatedTier",
+              "storeMaturityScore",
+              "productCountSampled",
+              "variantCount",
+              "collectionCount",
+              "currency",
+              "priceMedian",
+              "appCount",
+              "primaryEmail",
+              "status"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "domain": { "label": "Store Domain", "format": "text" },
+              "storeName": { "label": "Store Name", "format": "text" },
+              "platform": { "label": "Platform", "format": "text" },
+              "estimatedTier": { "label": "Estimated Tier", "format": "text" },
+              "storeMaturityScore": { "label": "Maturity (0-100)", "format": "number" },
+              "productCountSampled": { "label": "Products Sampled", "format": "number" },
+              "variantCount": { "label": "Variants / SKUs", "format": "number" },
+              "collectionCount": { "label": "Collections", "format": "number" },
+              "currency": { "label": "Currency", "format": "text" },
+              "priceMedian": { "label": "Median Price", "format": "number" },
+              "appCount": { "label": "Apps & Pixels", "format": "number" },
+              "primaryEmail": { "label": "Primary Email", "format": "text" },
+              "status": { "label": "Status", "format": "text" }
+            }
+          }
+        },
+        "leads_and_stack": {
+          "title": "B2B Leads & Tech Stack",
+          "transformation": {
+            "fields": [
+              "domain",
+              "platform",
+              "estimatedTier",
+              "primaryEmail",
+              "emails",
+              "phones",
+              "detectedApps",
+              "priceMin",
+              "priceMedian",
+              "priceMax"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "domain": { "label": "Store Domain", "format": "text" },
+              "platform": { "label": "Platform", "format": "text" },
+              "estimatedTier": { "label": "Tier", "format": "text" },
+              "primaryEmail": { "label": "Primary Email", "format": "text" },
+              "emails": { "label": "All Emails", "format": "array" },
+              "phones": { "label": "Phones", "format": "array" },
+              "detectedApps": { "label": "Installed Apps & Pixels", "format": "array" },
+              "priceMin": { "label": "Min Price", "format": "number" },
+              "priceMedian": { "label": "Median Price", "format": "number" },
+              "priceMax": { "label": "Max Price", "format": "number" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
