@@ -1,0 +1,90 @@
+{
+  "title": "B2B Website Contact, Verified Email & Tech-Stack Enricher Input",
+  "description": "Provide a list of company domains or website URLs to crawl for verified business contacts, live DNS email deliverability (MX/SPF/DMARC), social profiles, JSON-LD company metadata, and SaaS/e-commerce tech-stack fingerprints.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "domains": {
+      "title": "Company Domains or URLs",
+      "type": "array",
+      "description": "List of company domains or website URLs to enrich (supports bare domains like 'stripe.com' or full URLs like 'https://linear.app', up to 1,000 per batch).",
+      "editor": "stringList",
+      "default": [
+        "https://stripe.com",
+        "https://linear.app"
+      ],
+      "prefill": [
+        "https://stripe.com",
+        "https://linear.app"
+      ],
+      "maxItems": 1000,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 2048
+      }
+    },
+    "urls": {
+      "title": "Website URLs (Optional Alias)",
+      "type": "array",
+      "description": "Optional alias for 'domains'. Any URLs supplied here are merged and deduplicated with 'domains'.",
+      "editor": "stringList",
+      "maxItems": 1000,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 2048
+      }
+    },
+    "maxPagesPerSite": {
+      "title": "Max Pages Per Website",
+      "type": "integer",
+      "description": "Maximum number of pages to crawl per company domain (homepage plus prioritized contact, about, team, impressum, legal, and support pages).",
+      "editor": "number",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 25
+    },
+    "verifyEmailsDns": {
+      "title": "Verify Emails via Live DNS (MX / SPF / DMARC)",
+      "type": "boolean",
+      "description": "Run live DNS MX, SPF, and DMARC checks on discovered email domains and the company root domain to classify deliverability and detect mail providers (Google Workspace, Microsoft 365, Proofpoint, etc.).",
+      "editor": "checkbox",
+      "default": true
+    },
+    "detectTechStack": {
+      "title": "Detect SaaS & E-Commerce Tech Stack",
+      "type": "boolean",
+      "description": "Fingerprint 60+ B2B/SaaS/e-commerce technologies from HTTP headers, HTML, meta tags, and script/link URLs.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "concurrency": {
+      "title": "Concurrent Websites",
+      "type": "integer",
+      "description": "Number of company websites to enrich in parallel.",
+      "editor": "number",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 25
+    },
+    "requestTimeoutMs": {
+      "title": "HTTP Request Timeout (ms)",
+      "type": "integer",
+      "description": "Timeout per HTTP page fetch in milliseconds.",
+      "editor": "number",
+      "default": 15000,
+      "minimum": 2000,
+      "maximum": 60000
+    },
+    "proxyConfiguration": {
+      "title": "Proxy Configuration",
+      "type": "object",
+      "description": "Optional Apify Proxy or custom proxy configuration for crawling websites with strict rate limits.",
+      "editor": "proxy",
+      "default": {
+        "useApifyProxy": false
+      }
+    }
+  }
+}

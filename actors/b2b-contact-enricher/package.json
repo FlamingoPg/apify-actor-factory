@@ -1,0 +1,19 @@
+{
+  "name": "b2b-contact-enricher",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "B2B Website Contact, Verified Email & Tech-Stack Enricher — fast, SSRF-hardened Apify Actor with live DNS MX/SPF/DMARC verification and SaaS tech-stack fingerprinting.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/unit.test.js",
+    "smoke": "NODE_USE_ENV_PROXY=1 node test/smoke.live.js"
+  },
+  "dependencies": {
+    "apify": "^3.4.0",
+    "cheerio": "^1.0.0"
+  }
+}

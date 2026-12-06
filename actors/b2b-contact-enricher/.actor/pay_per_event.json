@@ -1,0 +1,12 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "B2B Lead Generation & Sales Intelligence",
+  "events": {
+    "site-enriched": {
+      "eventTitle": "Company Website Enriched",
+      "eventDescription": "Charged once per unique company domain crawled and enriched with verified contacts, DNS MX/SPF/DMARC deliverability, social links, and tech-stack fingerprints.",
+      "eventPriceUsd": 0.0025
+    }
+  }
+}

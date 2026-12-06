@@ -1,0 +1,54 @@
+{
+  "actorSpecification": 1,
+  "name": "b2b-contact-enricher",
+  "title": "B2B Website Contact, Verified Email & Tech-Stack Enricher",
+  "description": "Fast, lightweight B2B website enricher that crawls high-signal company pages via SSRF-hardened HTTP, extracts and classifies business emails, phones, socials, and JSON-LD company metadata, verifies deliverability via live DNS MX/SPF/DMARC checks, and fingerprints 60+ SaaS & e-commerce technologies.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-b2b-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "Enriched B2B Company Contacts & Tech Stack",
+      "views": {
+        "overview": {
+          "title": "B2B Enrichment Overview",
+          "transformation": {
+            "fields": [
+              "domain",
+              "status",
+              "company.name",
+              "primaryEmail",
+              "primaryEmailCategory",
+              "primaryEmailStatus",
+              "mailProvider",
+              "phones",
+              "socialLinks.linkedin",
+              "techStack",
+              "pagesCrawled"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "domain": { "label": "Domain", "format": "text" },
+              "status": { "label": "Status", "format": "text" },
+              "company.name": { "label": "Company", "format": "text" },
+              "primaryEmail": { "label": "Best Email", "format": "text" },
+              "primaryEmailCategory": { "label": "Email Type", "format": "text" },
+              "primaryEmailStatus": { "label": "Deliverability", "format": "text" },
+              "mailProvider": { "label": "Mail Provider", "format": "text" },
+              "phones": { "label": "Phones", "format": "array" },
+              "socialLinks.linkedin": { "label": "LinkedIn", "format": "link" },
+              "techStack": { "label": "Tech Stack", "format": "array" },
+              "pagesCrawled": { "label": "Pages", "format": "number" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
