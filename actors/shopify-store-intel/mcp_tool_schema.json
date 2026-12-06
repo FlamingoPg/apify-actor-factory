@@ -1,0 +1,76 @@
+{
+  "name": "shopify_store_intel",
+  "title": "Shopify & WooCommerce Store Leads & Catalog Intelligence",
+  "description": "Analyze Shopify and WooCommerce store URLs to extract store platform, catalog SKU counts, price distribution, top products, collections, 30+ installed ecommerce apps & pixels, maturity score, and B2B contact leads.",
+  "apifyActor": {
+    "actorName": "shopify-store-intel",
+    "pricingModel": "PAY_PER_EVENT",
+    "primaryEvent": "store-analyzed",
+    "eventPriceUsd": 0.0035
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": true
+  },
+  "inputSchema": {
+    "type": "object",
+    "required": ["storeUrls"],
+    "properties": {
+      "storeUrls": {
+        "type": "array",
+        "items": { "type": "string" },
+        "minItems": 1,
+        "maxItems": 500
+      },
+      "maxProductsPerStore": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 250,
+        "default": 100
+      },
+      "includeProductsSample": {
+        "type": "boolean",
+        "default": true
+      },
+      "productsSampleLimit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 10
+      },
+      "extractContacts": {
+        "type": "boolean",
+        "default": true
+      },
+      "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 5
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "domain": { "type": "string" },
+      "platform": { "type": "string", "enum": ["shopify", "woocommerce", "unknown"] },
+      "storeMaturityScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+      "estimatedTier": {
+        "type": "string",
+        "enum": ["starter", "growing", "established", "enterprise_signal"]
+      },
+      "productCountSampled": { "type": "integer" },
+      "variantCount": { "type": "integer" },
+      "collectionCount": { "type": "integer" },
+      "priceMin": { "type": ["number", "null"] },
+      "priceMedian": { "type": ["number", "null"] },
+      "priceMax": { "type": ["number", "null"] },
+      "priceAvg": { "type": ["number", "null"] },
+      "detectedApps": { "type": "array", "items": { "type": "string" } },
+      "emails": { "type": "array", "items": { "type": "string" } },
+      "socialLinks": { "type": "object" }
+    }
+  }
+}

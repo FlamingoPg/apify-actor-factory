@@ -1,0 +1,12 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "Ecommerce Leads & Catalog Intelligence",
+  "events": {
+    "store-analyzed": {
+      "eventTitle": "Ecommerce Store Analyzed",
+      "eventDescription": "Charged once per store URL successfully analyzed (platform detection, catalog SKU & price stats, installed apps & pixels, maturity score, and B2B contact leads).",
+      "eventPriceUsd": 0.0035
+    }
+  }
+}

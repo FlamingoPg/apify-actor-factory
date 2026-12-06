@@ -1,0 +1,91 @@
+{
+  "title": "Shopify & WooCommerce Store Leads & Catalog Intelligence Input",
+  "description": "Provide one or more Shopify or WooCommerce store URLs to extract catalog SKU counts, price distribution, top products, installed marketing apps/pixels, store maturity score, and B2B contact leads.",
+  "type": "object",
+  "schemaVersion": 1,
+  "required": ["storeUrls"],
+  "properties": {
+    "storeUrls": {
+      "title": "Store URLs",
+      "type": "array",
+      "description": "List of Shopify or WooCommerce store URLs (or bare domains) to analyze. Private/internal IPs and localhost targets are automatically rejected by SSRF protection.",
+      "editor": "stringList",
+      "default": [
+        "https://allbirds.com",
+        "https://www.brooklinen.com",
+        "https://www.mvmt.com"
+      ],
+      "prefill": [
+        "https://allbirds.com",
+        "https://www.brooklinen.com",
+        "https://www.mvmt.com"
+      ],
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 2048
+      }
+    },
+    "maxProductsPerStore": {
+      "title": "Max Products Per Store",
+      "type": "integer",
+      "description": "Maximum number of products fetched from each store's public catalog API (/products.json or WooCommerce Store API) to compute price distribution and catalog metrics (1-250).",
+      "editor": "number",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 250
+    },
+    "includeProductsSample": {
+      "title": "Include Top Products Sample",
+      "type": "boolean",
+      "description": "Include a structured sample of top products (title, handle, URL, vendor, price, compareAtPrice, availability, tags) in each store's dataset item.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "productsSampleLimit": {
+      "title": "Products Sample Size",
+      "type": "integer",
+      "description": "Maximum number of products included in productsSample when includeProductsSample is enabled (1-50).",
+      "editor": "number",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 50
+    },
+    "extractContacts": {
+      "title": "Extract B2B Contact Leads & Socials",
+      "type": "boolean",
+      "description": "Crawl homepage plus /pages/contact, /pages/contact-us, /pages/about, and /policies/contact-information to extract verified contact emails, phone numbers, and social profiles.",
+      "editor": "checkbox",
+      "default": true
+    },
+    "concurrency": {
+      "title": "Concurrency",
+      "type": "integer",
+      "description": "Number of stores analyzed concurrently (1-20).",
+      "editor": "number",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 20
+    },
+    "requestTimeoutMs": {
+      "title": "HTTP Request Timeout (ms)",
+      "type": "integer",
+      "description": "Maximum timeout per HTTP request in milliseconds (2000-60000).",
+      "editor": "number",
+      "default": 15000,
+      "minimum": 2000,
+      "maximum": 60000
+    },
+    "proxyConfiguration": {
+      "title": "Proxy Configuration",
+      "type": "object",
+      "description": "Optional Apify Proxy or custom proxy configuration for stores with strict rate limits or geo-routing.",
+      "editor": "proxy",
+      "default": {
+        "useApifyProxy": false
+      }
+    }
+  }
+}
