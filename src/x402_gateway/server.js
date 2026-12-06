@@ -15,7 +15,11 @@ import { runUsMacroTreasury } from './modules/us_macro_treasury.js';
 import { runWebpageMarkdown } from './modules/webpage_markdown.js';
 
 import { loadGatewayConfig } from './config.js';
-import { buildDiscoveryManifest } from './discovery.js';
+import {
+    buildDiscoveryManifest,
+    buildOpenApiSpec,
+    buildX402ScanDiscovery,
+} from './discovery.js';
 import { verifyAndSettlePayment } from './middleware.js';
 
 const CORS_HEADERS = {
@@ -379,9 +383,19 @@ export function createX402RequestHandler({
             return;
         }
 
-        // 2. Canonical x402 discovery manifest for Coinbase x402 Bazaar & payapi.market (free)
+        // 2. Canonical x402 discovery manifests & OpenAPI 3.1.0 spec (free)
+        if (method === 'GET' && pathname === '/.well-known/x402') {
+            sendJson(res, 200, buildX402ScanDiscovery(config, baseUrl));
+            return;
+        }
+
         if (method === 'GET' && (pathname === '/.well-known/x402.json' || pathname === '/api/catalog')) {
             sendJson(res, 200, buildDiscoveryManifest(config, baseUrl));
+            return;
+        }
+
+        if (method === 'GET' && pathname === '/openapi.json') {
+            sendJson(res, 200, buildOpenApiSpec(config, baseUrl));
             return;
         }
 
@@ -490,7 +504,9 @@ export function createX402RequestHandler({
             return;
         }
 
-        // 4. Paid REST Endpoints (/api/sec-edgar, /api/ssl-recon, /api/github-intel)
+        // 4. Paid REST Endpoints (all 10 /api/* routes)
+        // Strictly execute x402 HTTP 402 payment challenge BEFORE any request body parsing or validation,
+        // and serve the same HTTP 402 challenge on both POST (including empty {}) and GET crawler probes.
         const endpoint = config.endpointsByPath.get(pathname);
         if (endpoint && endpoint.methods.includes(method)) {
             const paymentCheck = await verifyAndSettlePayment({

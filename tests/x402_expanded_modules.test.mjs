@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createX402GatewayServer } from '../src/x402_gateway/server.js';
+import { decodeBase64Json } from '../src/x402_gateway/middleware.js';
+import { createVercelHandler } from '../api/index.js';
 import {
     computeSpoofingRisk,
     parseDmarcRecord,
@@ -798,6 +800,166 @@ test('x402 Gateway wires all 7 new endpoints on REST POST/GET and MCP tools/call
         assert.equal(ssrfRes.status, 400);
         const ssrfJson = await ssrfRes.json();
         assert.match(ssrfJson.error, /SSRF blocked/i);
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});
+
+// =========================================================================
+// x402scan.com Discovery & OpenAPI 3.1.0 Compatibility Tests
+// =========================================================================
+
+test('GET /openapi.json serves valid OpenAPI 3.1.0 with all 10 paid POST /api/* schemas and free routes marked security: []', async () => {
+    const { server, config } = createX402GatewayServer({
+        configOptions: {
+            payToAddress: TEST_WALLET,
+            network: 'eip155:8453',
+            facilitatorUrl: 'https://facilitator.payai.network',
+        },
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+        const res = await fetch(`${baseUrl}/openapi.json`);
+        assert.equal(res.status, 200);
+        const spec = await res.json();
+
+        assert.equal(spec.openapi, '3.1.0');
+        assert.equal(spec.servers[0].url, baseUrl);
+        assert.ok(spec.components?.securitySchemes?.x402PaymentSignature);
+        assert.ok(spec.components?.securitySchemes?.x402LegacyPayment);
+
+        // Explicitly verify all 5 free routes have security: []
+        const freeRoutes = [
+            ['/health', 'get'],
+            ['/openapi.json', 'get'],
+            ['/.well-known/x402', 'get'],
+            ['/.well-known/x402.json', 'get'],
+            ['/mcp', 'post'],
+        ];
+        for (const [routePath, method] of freeRoutes) {
+            const op = spec.paths?.[routePath]?.[method];
+            assert.ok(op, `OpenAPI spec must declare ${method.toUpperCase()} ${routePath}`);
+            assert.deepEqual(op.security, [], `Free route ${routePath} must explicitly set security: []`);
+        }
+
+        // Verify all 10 paid POST /api/* routes have full JSON requestBody schemas & examples
+        for (const ep of config.endpoints) {
+            const op = spec.paths?.[ep.path]?.post;
+            assert.ok(op, `OpenAPI spec must declare POST ${ep.path}`);
+            assert.equal(op.operationId, ep.mcpToolName);
+            assert.ok(Array.isArray(op.security) && op.security.length >= 1, `Paid route ${ep.path} must declare security`);
+            const reqContent = op.requestBody?.content?.['application/json'];
+            assert.ok(reqContent?.schema?.properties, `${ep.path} must include full JSON requestBody schema`);
+            assert.ok(reqContent?.example && typeof reqContent.example === 'object', `${ep.path} must include JSON example`);
+            assert.ok(op.responses?.['402'], `${ep.path} must document HTTP 402 response`);
+            assert.equal(op['x-x402']?.priceUsd, ep.priceUsd);
+            assert.equal(op['x-x402']?.payTo, TEST_WALLET);
+        }
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});
+
+test('GET /.well-known/x402 returns x402scan { version: 1, resources } while keeping /.well-known/x402.json backward compatible', async () => {
+    const handler = createVercelHandler({
+        configOptions: {
+            env: {
+                X402_PAY_TO_ADDRESS: TEST_WALLET,
+                X402_NETWORK: 'eip155:8453',
+                X402_FACILITATOR_URL: 'https://facilitator.payai.network',
+            },
+        },
+    });
+
+    const invoke = async (url) => {
+        let statusCode = 200;
+        let raw = '';
+        const res = {
+            writeHead(code) {
+                statusCode = code;
+            },
+            end(chunk) {
+                raw += chunk ? String(chunk) : '';
+            },
+        };
+        await handler(
+            {
+                method: 'GET',
+                url,
+                headers: { 'x-forwarded-host': 'x402-gateway.vercel.app' },
+                readableEnded: true,
+            },
+            res
+        );
+        return { status: statusCode, json: JSON.parse(raw) };
+    };
+
+    const scanRes = await invoke('/.well-known/x402');
+    assert.equal(scanRes.status, 200);
+    assert.equal(scanRes.json.version, 1);
+    assert.equal(Array.isArray(scanRes.json.resources), true);
+    assert.equal(scanRes.json.resources.length, 10);
+    assert.ok(scanRes.json.resources.includes('https://x402-gateway.vercel.app/api/sec-edgar'));
+    assert.ok(scanRes.json.resources.includes('https://x402-gateway.vercel.app/api/webpage-markdown'));
+
+    // Backward-compatible /.well-known/x402.json
+    const fullRes = await invoke('/.well-known/x402.json');
+    assert.equal(fullRes.status, 200);
+    assert.equal(fullRes.json.x402Version, 2);
+    assert.equal(fullRes.json.endpoints.length, 10);
+    assert.equal(fullRes.json.service.openapiEndpoint, 'https://x402-gateway.vercel.app/openapi.json');
+    assert.equal(fullRes.json.service.x402ScanDiscoveryEndpoint, 'https://x402-gateway.vercel.app/.well-known/x402');
+});
+
+test('All 10 paid /api/* routes return HTTP 402 BEFORE body validation for empty POST {} and unpaid GET crawler probes', async () => {
+    const { server, config } = createX402GatewayServer({
+        configOptions: {
+            payToAddress: TEST_WALLET,
+            network: 'eip155:8453',
+            facilitatorUrl: 'https://facilitator.payai.network',
+        },
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+        for (const ep of config.endpoints) {
+            // 1. Empty POST {} (missing required input fields) MUST return 402, NOT 400
+            const emptyPostRes = await fetch(`${baseUrl}${ep.path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({}),
+            });
+            assert.equal(emptyPostRes.status, 402, `POST ${ep.path} with {} must return HTTP 402 before validation`);
+            const postHeader = decodeBase64Json(emptyPostRes.headers.get('payment-required'));
+            const postBody = await emptyPostRes.json();
+            assert.equal(postBody.accepts[0].maxAmountRequired, ep.amountAtomic);
+            assert.equal(postBody.accepts[0].payTo, TEST_WALLET);
+            assert.equal(postHeader.accepts[0].maxAmountRequired, ep.amountAtomic);
+
+            // 2. Unpaid GET crawler probe (including GET /api/sec-edgar) MUST return identical HTTP 402 challenge
+            const getRes = await fetch(`${baseUrl}${ep.path}`, { method: 'GET' });
+            assert.equal(getRes.status, 402, `GET ${ep.path} without payment must return HTTP 402`);
+            const getHeader = decodeBase64Json(getRes.headers.get('payment-required'));
+            const getBody = await getRes.json();
+            assert.equal(getBody.x402Version, 2);
+            assert.equal(getBody.accepts[0].network, 'eip155:8453');
+            assert.equal(getBody.accepts[0].maxAmountRequired, ep.amountAtomic);
+            assert.equal(getBody.accepts[0].payTo, TEST_WALLET);
+            assert.deepEqual(getHeader.accepts[0].maxAmountRequired, ep.amountAtomic);
+        }
+
+        // 3. Even invalid/empty-string POST without payment returns 402 (never 400)
+        const rawEmptyPost = await fetch(`${baseUrl}/api/sec-edgar`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '',
+        });
+        assert.equal(rawEmptyPost.status, 402);
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }
