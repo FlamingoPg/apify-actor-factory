@@ -1,0 +1,18 @@
+{
+  "name": "youtube-transcript-batch",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Batch-extract accurate timestamped YouTube transcripts, chapter alignments, metadata, and LLM/RAG/n8n-ready Markdown + SRT from videos, playlists, and channels.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/unit.test.js",
+    "test:live": "NODE_USE_ENV_PROXY=1 node test/smoke.live.js"
+  },
+  "dependencies": {
+    "apify": "^3.4.0"
+  }
+}
