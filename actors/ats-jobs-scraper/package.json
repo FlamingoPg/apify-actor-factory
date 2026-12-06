@@ -1,0 +1,31 @@
+{
+  "name": "ats-jobs-scraper",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Unified ATS Career-Site Jobs Scraper — extracts real-time normalized job postings directly from Greenhouse, Lever, Ashby, SmartRecruiters, and Workday official public JSON APIs.",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/*.test.js",
+    "test:live": "NODE_USE_ENV_PROXY=1 node test/smoke.live.js"
+  },
+  "keywords": [
+    "apify",
+    "actor",
+    "ats",
+    "jobs",
+    "greenhouse",
+    "lever",
+    "ashby",
+    "smartrecruiters",
+    "workday",
+    "hiring-intelligence",
+    "pay-per-event"
+  ],
+  "dependencies": {
+    "apify": "^3.4.0"
+  }
+}

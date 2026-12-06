@@ -1,0 +1,12 @@
+{
+  "pricingModel": "PAY_PER_EVENT",
+  "currency": "USD",
+  "suggestedApifyStoreTier": "B2B Hiring Intelligence & Recruiting Automation",
+  "events": {
+    "job-scraped": {
+      "eventTitle": "Normalized Job Posting Scraped",
+      "eventDescription": "Charged once per normalized job posting pushed to the Apify dataset ($3.00 per 1,000 jobs).",
+      "eventPriceUsd": 0.003
+    }
+  }
+}

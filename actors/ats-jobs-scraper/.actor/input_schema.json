@@ -1,0 +1,84 @@
+{
+  "title": "Unified ATS Career-Site Jobs Scraper Input",
+  "description": "Scrape real-time job postings directly from Greenhouse, Lever, Ashby, SmartRecruiters, and Workday public career APIs into a single normalized B2B dataset.",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "targets": {
+      "title": "ATS Targets (JSON Array)",
+      "type": "array",
+      "description": "List of company targets. Each entry can be a full career URL string or an object: { \"platform\": \"auto\"|\"greenhouse\"|\"lever\"|\"ashby\"|\"smartrecruiters\"|\"workday\", \"companySlug\": \"stripe\", \"url\": \"https://...\" }. When platform is \"auto\", the ATS is inferred from the URL.",
+      "editor": "json",
+      "default": [
+        { "platform": "greenhouse", "companySlug": "stripe" },
+        { "platform": "auto", "url": "https://jobs.lever.co/spotify" },
+        { "platform": "ashby", "companySlug": "openai" }
+      ],
+      "prefill": [
+        { "platform": "greenhouse", "companySlug": "stripe" },
+        { "platform": "auto", "url": "https://jobs.lever.co/spotify" },
+        { "platform": "ashby", "companySlug": "openai" }
+      ]
+    },
+    "careerUrls": {
+      "title": "Additional Career Site URLs (Auto-Detect ATS)",
+      "type": "array",
+      "description": "Optional list of direct ATS career URLs (Greenhouse, Lever, Ashby, SmartRecruiters, or Workday). Merged with targets and auto-detected automatically.",
+      "editor": "stringList",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "keywordInclude": {
+      "title": "Include Keywords",
+      "type": "array",
+      "description": "Keep only jobs matching at least one of these keywords (case-insensitive, matched across title, department, location, tech stack tags, and description).",
+      "editor": "stringList",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "keywordExclude": {
+      "title": "Exclude Keywords",
+      "type": "array",
+      "description": "Drop jobs matching any of these keywords (case-insensitive, matched across title, department, and description).",
+      "editor": "stringList",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "remoteOnly": {
+      "title": "Remote Jobs Only",
+      "type": "boolean",
+      "description": "When enabled, return only postings classified as remoteType = \"remote\".",
+      "editor": "checkbox",
+      "default": false
+    },
+    "locationFilter": {
+      "title": "Location Filter",
+      "type": "string",
+      "description": "Optional case-insensitive substring filter on job location (e.g. \"San Francisco\", \"London\", \"Remote\", \"United States\").",
+      "editor": "textfield",
+      "default": ""
+    },
+    "maxJobsPerCompany": {
+      "title": "Max Jobs Per Company",
+      "type": "integer",
+      "description": "Maximum number of normalized jobs to return per target company.",
+      "editor": "number",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 2000
+    },
+    "includeDescription": {
+      "title": "Include Full Description (Text & Markdown)",
+      "type": "boolean",
+      "description": "Include descriptionText and descriptionMarkdown in output records. For SmartRecruiters and Workday, enabling this fetches each job's detail endpoint to populate full descriptions, salaries, and tech stack tags.",
+      "editor": "checkbox",
+      "default": true
+    }
+  }
+}

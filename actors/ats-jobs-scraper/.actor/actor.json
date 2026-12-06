@@ -1,0 +1,54 @@
+{
+  "actorSpecification": 1,
+  "name": "ats-jobs-scraper",
+  "title": "Unified ATS Career-Site Jobs Scraper (Greenhouse, Lever, Ashby, Workday & SmartRecruiters)",
+  "description": "Scrape real-time job postings directly from Greenhouse, Lever, Ashby, SmartRecruiters, and Workday public JSON APIs into one normalized B2B hiring intelligence schema with salary parsing, remote classification, and tech-stack extraction.",
+  "version": "1.0",
+  "meta": {
+    "templateId": "apify-actor-factory-ats-jobs-ppe-v1"
+  },
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile",
+  "storages": {
+    "dataset": {
+      "actorSpecification": 1,
+      "title": "Normalized ATS Job Postings",
+      "views": {
+        "overview": {
+          "title": "Jobs Overview",
+          "transformation": {
+            "fields": [
+              "company",
+              "atsPlatform",
+              "title",
+              "department",
+              "location",
+              "remoteType",
+              "employmentType",
+              "salaryRaw",
+              "techStackTags",
+              "postedAt",
+              "applyUrl"
+            ]
+          },
+          "display": {
+            "component": "table",
+            "properties": {
+              "company": { "label": "Company", "format": "text" },
+              "atsPlatform": { "label": "ATS", "format": "text" },
+              "title": { "label": "Job Title", "format": "text" },
+              "department": { "label": "Department", "format": "text" },
+              "location": { "label": "Location", "format": "text" },
+              "remoteType": { "label": "Remote Type", "format": "text" },
+              "employmentType": { "label": "Type", "format": "text" },
+              "salaryRaw": { "label": "Salary", "format": "text" },
+              "techStackTags": { "label": "Tech Stack", "format": "array" },
+              "postedAt": { "label": "Posted", "format": "date" },
+              "applyUrl": { "label": "Apply", "format": "link" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
