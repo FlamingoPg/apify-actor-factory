@@ -65,9 +65,14 @@ export function usdToUsdcAtomic(priceUsd) {
     return String(Math.round(numeric * 1_000_000));
 }
 
+const schemaCache = new Map();
+
 function loadActorMcpSchema(actorName) {
-    const schemaPath = join(REPO_ROOT, 'actors', actorName, 'mcp_tool_schema.json');
-    return JSON.parse(readFileSync(schemaPath, 'utf8'));
+    if (!schemaCache.has(actorName)) {
+        const schemaPath = join(REPO_ROOT, 'actors', actorName, 'mcp_tool_schema.json');
+        schemaCache.set(actorName, JSON.parse(readFileSync(schemaPath, 'utf8')));
+    }
+    return schemaCache.get(actorName);
 }
 
 export function buildEndpointCatalog() {
@@ -154,20 +159,30 @@ export function loadGatewayConfig(overrides = {}) {
     const isPlaceholderWallet = !rawPayTo || rawPayTo === PLACEHOLDER_PAY_TO;
 
     const port = Number.parseInt(String(overrides.port ?? env.PORT ?? '4020'), 10) || 4020;
+    const explicitPublicBaseUrl = String(
+        overrides.publicBaseUrl || env.X402_PUBLIC_BASE_URL || ''
+    ).trim();
+    const vercelFallbackUrl = env.VERCEL_URL
+        ? `https://${String(env.VERCEL_URL).replace(/^https?:\/\//i, '').trim()}`
+        : '';
     const publicBaseUrl = String(
-        overrides.publicBaseUrl || env.X402_PUBLIC_BASE_URL || `http://localhost:${port}`
+        explicitPublicBaseUrl || vercelFallbackUrl || `http://localhost:${port}`
     ).replace(/\/+$/, '');
+    const hasExplicitPublicBaseUrl = Boolean(explicitPublicBaseUrl);
 
     const cdpApiKeyId = String(overrides.cdpApiKeyId ?? env.CDP_API_KEY_ID ?? '').trim() || null;
     const cdpApiKeySecret = String(overrides.cdpApiKeySecret ?? env.CDP_API_KEY_SECRET ?? '').trim() || null;
-    const cdpAuthEnabled = Boolean(cdpApiKeyId && cdpApiKeySecret);
-    const facilitatorAuthMode = cdpAuthEnabled ? 'cdp_jwt' : 'unauthenticated';
+    const hasCdpCredentials = Boolean(cdpApiKeyId && cdpApiKeySecret);
 
     const explicitFacilitatorUrl = String(
         overrides.facilitatorUrl || env.X402_FACILITATOR_URL || ''
     ).trim();
-    const defaultFacilitatorUrl = cdpAuthEnabled ? CDP_FACILITATOR_URL : 'https://x402.org/facilitator';
+    const defaultFacilitatorUrl = hasCdpCredentials ? CDP_FACILITATOR_URL : 'https://x402.org/facilitator';
     const facilitatorUrl = (explicitFacilitatorUrl || defaultFacilitatorUrl).replace(/\/+$/, '');
+
+    const isUnauthenticatedPublicFacilitator = /^https?:\/\/(facilitator\.payai\.network|x402\.org)(\/|$)/i.test(facilitatorUrl);
+    const cdpAuthEnabled = hasCdpCredentials && !isUnauthenticatedPublicFacilitator;
+    const facilitatorAuthMode = cdpAuthEnabled ? 'cdp_jwt' : 'unauthenticated';
 
     const testBypassToken = String(
         overrides.testBypassToken ?? env.X402_TEST_BYPASS_TOKEN ?? ''
@@ -181,6 +196,7 @@ export function loadGatewayConfig(overrides = {}) {
         x402Version: 2,
         port,
         publicBaseUrl,
+        hasExplicitPublicBaseUrl,
         facilitatorUrl,
         facilitatorAuthMode,
         payToAddress,

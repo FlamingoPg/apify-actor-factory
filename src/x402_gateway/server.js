@@ -17,29 +17,105 @@ const CORS_HEADERS = {
     'Access-Control-Expose-Headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-402-Version',
 };
 
+function writeResponse(res, status, headers, body = undefined) {
+    if (typeof res.writeHead === 'function') {
+        res.writeHead(status, headers);
+    } else {
+        res.statusCode = status;
+        if (typeof res.setHeader === 'function') {
+            for (const [k, v] of Object.entries(headers)) {
+                res.setHeader(k, v);
+            }
+        }
+    }
+    res.end(body);
+}
+
 function sendJson(res, status, payload, extraHeaders = {}) {
     const body = JSON.stringify(payload, null, 2);
-    res.writeHead(status, {
+    writeResponse(res, status, {
         ...CORS_HEADERS,
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Length': Buffer.byteLength(body),
         ...extraHeaders,
-    });
-    res.end(body);
+    }, body);
 }
 
-async function readJsonBody(req, maxBytes = 256 * 1024) {
+function parsePreloadedBody(value, maxBytes) {
+    if (value === null) {
+        return {};
+    }
+    if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+        if (value.byteLength > maxBytes) {
+            throw new Error('Request payload too large');
+        }
+        const raw = Buffer.from(value).toString('utf8').trim();
+        if (!raw) return {};
+        try {
+            return JSON.parse(raw);
+        } catch {
+            throw new Error('Invalid JSON request body');
+        }
+    }
+    if (typeof value === 'string') {
+        if (Buffer.byteLength(value, 'utf8') > maxBytes) {
+            throw new Error('Request payload too large');
+        }
+        const raw = value.trim();
+        if (!raw) return {};
+        try {
+            return JSON.parse(raw);
+        } catch {
+            throw new Error('Invalid JSON request body');
+        }
+    }
+    if (typeof value === 'object') {
+        const serializedSize = Buffer.byteLength(JSON.stringify(value), 'utf8');
+        if (serializedSize > maxBytes) {
+            throw new Error('Request payload too large');
+        }
+        return value;
+    }
+    throw new Error('Invalid JSON request body');
+}
+
+export async function readJsonBody(req, maxBytes = 256 * 1024) {
+    // Support pre-parsed or lazy-getter req.body (Vercel @vercel/node, Express, or mock requests)
+    if (req && ('body' in req || Object.prototype.hasOwnProperty.call(req, 'body'))) {
+        let preParsedBody;
+        try {
+            preParsedBody = req.body;
+        } catch {
+            throw new Error('Invalid JSON request body');
+        }
+        if (preParsedBody !== undefined) {
+            return parsePreloadedBody(preParsedBody, maxBytes);
+        }
+    }
+
+    if (req && req.rawBody !== undefined) {
+        return parsePreloadedBody(req.rawBody, maxBytes);
+    }
+
+    // If the underlying stream was already consumed (e.g. empty POST on Vercel) or is non-streaming
+    if (!req || typeof req.on !== 'function' || req.readableEnded) {
+        return {};
+    }
+
     return new Promise((resolvePromise, rejectPromise) => {
         const chunks = [];
         let total = 0;
         req.on('data', (chunk) => {
-            total += chunk.length;
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            total += buf.length;
             if (total > maxBytes) {
                 rejectPromise(new Error('Request payload too large'));
-                req.destroy();
+                if (typeof req.destroy === 'function') {
+                    req.destroy();
+                }
                 return;
             }
-            chunks.push(chunk);
+            chunks.push(buf);
         });
         req.on('end', () => {
             const raw = Buffer.concat(chunks).toString('utf8').trim();
@@ -113,17 +189,49 @@ function parseQueryParamsForEndpoint(endpointId, searchParams) {
     return out;
 }
 
-function getRequestBaseUrl(req, config) {
-    if (process.env.X402_PUBLIC_BASE_URL) {
-        return config.publicBaseUrl;
+function getHeaderValue(headers, name) {
+    if (!headers || typeof headers !== 'object') return null;
+    const target = name.toLowerCase();
+    for (const [key, val] of Object.entries(headers)) {
+        if (key.toLowerCase() === target) {
+            const raw = Array.isArray(val) ? val[0] : val;
+            if (raw === undefined || raw === null) return null;
+            const first = String(raw).split(',')[0].trim();
+            return first || null;
+        }
     }
-    const host = req.headers?.host;
-    if (!host) return config.publicBaseUrl;
-    const proto = req.headers['x-forwarded-proto'] || 'http';
-    return `${proto}://${host}`;
+    return null;
 }
 
-export function createX402GatewayServer({
+export function resolveRequestBaseUrl(req, config, { defaultProtocol = 'http' } = {}) {
+    if (config.hasExplicitPublicBaseUrl) {
+        return config.publicBaseUrl;
+    }
+    const host = getHeaderValue(req?.headers, 'x-forwarded-host')
+        || getHeaderValue(req?.headers, 'host');
+    if (!host) return config.publicBaseUrl;
+    const proto = getHeaderValue(req?.headers, 'x-forwarded-proto') || defaultProtocol;
+    return `${proto}://${host}`.replace(/\/+$/, '');
+}
+
+function resolveRequestUrl(req) {
+    const rawUrl = typeof req?.url === 'string' && req.url.trim() ? req.url.trim() : '/';
+    if (rawUrl === '/api/index.js' || rawUrl === '/api/index') {
+        const original = req?.originalUrl
+            || getHeaderValue(req?.headers, 'x-vercel-original-url')
+            || getHeaderValue(req?.headers, 'x-original-url')
+            || getHeaderValue(req?.headers, 'x-forwarded-uri');
+        if (original && original !== rawUrl) {
+            return original.startsWith('/') || /^https?:\/\//i.test(original) ? original : `/${original}`;
+        }
+    }
+    if (rawUrl.startsWith('/') || /^https?:\/\//i.test(rawUrl)) {
+        return rawUrl;
+    }
+    return `/${rawUrl}`;
+}
+
+export function createX402RequestHandler({
     config: configOverride = null,
     configOptions = {},
     fetchImpl = fetch,
@@ -131,6 +239,7 @@ export function createX402GatewayServer({
     sleepImpl = undefined,
     nowImpl = undefined,
     handlers = null,
+    defaultProtocol = 'http',
 } = {}) {
     const config = configOverride || loadGatewayConfig(configOptions);
 
@@ -140,19 +249,20 @@ export function createX402GatewayServer({
         'github-intel': (input) => runGithubOssIntel(input, { fetchImpl, sleepImpl, nowImpl }),
     };
 
-    const server = http.createServer(async (req, res) => {
-        if (req.method === 'OPTIONS') {
-            res.writeHead(204, CORS_HEADERS);
-            res.end();
+    const handler = async (req, res) => {
+        const method = String(req?.method || 'GET').toUpperCase();
+        if (method === 'OPTIONS') {
+            writeResponse(res, 204, CORS_HEADERS);
             return;
         }
 
-        const baseUrl = getRequestBaseUrl(req, config);
-        const parsedUrl = new URL(req.url || '/', baseUrl);
+        const baseUrl = resolveRequestBaseUrl(req, config, { defaultProtocol });
+        const requestUrl = resolveRequestUrl(req);
+        const parsedUrl = new URL(requestUrl, baseUrl);
         const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
 
         // 1. Health & readiness endpoint (free)
-        if (req.method === 'GET' && pathname === '/health') {
+        if (method === 'GET' && pathname === '/health') {
             sendJson(res, 200, {
                 status: 'ok',
                 service: config.serviceName,
@@ -171,13 +281,13 @@ export function createX402GatewayServer({
         }
 
         // 2. Canonical x402 discovery manifest for Coinbase x402 Bazaar & payapi.market (free)
-        if (req.method === 'GET' && (pathname === '/.well-known/x402.json' || pathname === '/api/catalog')) {
+        if (method === 'GET' && (pathname === '/.well-known/x402.json' || pathname === '/api/catalog')) {
             sendJson(res, 200, buildDiscoveryManifest(config, baseUrl));
             return;
         }
 
         // 3. Native MCP JSON-RPC 2.0 Streamable HTTP endpoint (discovery free, tools/call x402-gated)
-        if (req.method === 'POST' && pathname === '/mcp') {
+        if (method === 'POST' && pathname === '/mcp') {
             let rpc;
             try {
                 rpc = await readJsonBody(req);
@@ -283,7 +393,7 @@ export function createX402GatewayServer({
 
         // 4. Paid REST Endpoints (/api/sec-edgar, /api/ssl-recon, /api/github-intel)
         const endpoint = config.endpointsByPath.get(pathname);
-        if (endpoint && endpoint.methods.includes(req.method)) {
+        if (endpoint && endpoint.methods.includes(method)) {
             const paymentCheck = await verifyAndSettlePayment({
                 headers: req.headers,
                 endpoint,
@@ -299,7 +409,7 @@ export function createX402GatewayServer({
 
             let inputPayload = {};
             try {
-                if (req.method === 'POST') {
+                if (method === 'POST') {
                     inputPayload = await readJsonBody(req);
                 } else {
                     inputPayload = parseQueryParamsForEndpoint(endpoint.id, parsedUrl.searchParams);
@@ -330,9 +440,15 @@ export function createX402GatewayServer({
             discoveryUrl: `${baseUrl}/.well-known/x402.json`,
             endpoints: config.endpoints.map((ep) => `${ep.methods.join('|')} ${ep.path} ($${ep.priceUsd} ${config.assetSymbol})`),
         });
-    });
+    };
 
-    return { server, config };
+    return { handler, config };
+}
+
+export function createX402GatewayServer(options = {}) {
+    const { handler, config } = createX402RequestHandler(options);
+    const server = http.createServer(handler);
+    return { server, config, handler };
 }
 
 const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;

@@ -65,6 +65,8 @@ function main() {
         'Dockerfile.x402',
         'render.yaml',
         'fly.toml',
+        'vercel.json',
+        'api/index.js',
         'scripts/verify_live_x402.mjs',
     ];
     for (const rel of x402Required) {
@@ -87,6 +89,7 @@ function main() {
             'tests/github_bounty_actor.test.mjs',
             'tests/x402_gateway.test.mjs',
             'tests/cdp_auth_and_deploy.test.mjs',
+            'tests/vercel_adapter.test.mjs',
         ],
         {
             cwd: ROOT_DIR,
