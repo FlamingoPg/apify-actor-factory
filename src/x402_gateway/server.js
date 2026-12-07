@@ -164,18 +164,18 @@ function parseQueryParamsForEndpoint(endpointId, searchParams) {
     };
 
     if (endpointId === 'sec-edgar') {
-        const tickers = splitCsv('tickers');
+        const tickers = splitCsv('tickers') || splitCsv('ticker');
         if (tickers) out.tickers = tickers;
-        const formTypes = splitCsv('formTypes');
+        const formTypes = splitCsv('formTypes') || splitCsv('filingTypes');
         if (formTypes) out.formTypes = formTypes;
-        const maxFilings = parseIntParam('maxFilingsPerTicker');
+        const maxFilings = parseIntParam('maxFilingsPerTicker') ?? parseIntParam('limit');
         if (maxFilings !== undefined) out.maxFilingsPerTicker = maxFilings;
         const includeFacts = parseBool('includeFactsSummary');
         if (includeFacts !== undefined) out.includeFactsSummary = includeFacts;
         const parseF4 = parseBool('parseForm4Details');
         if (parseF4 !== undefined) out.parseForm4Details = parseF4;
     } else if (endpointId === 'ssl-recon') {
-        const domains = splitCsv('domains');
+        const domains = splitCsv('domains') || splitCsv('domain');
         if (domains) out.domains = domains;
         const includeExpired = parseBool('includeExpired');
         if (includeExpired !== undefined) out.includeExpired = includeExpired;
@@ -187,7 +187,14 @@ function parseQueryParamsForEndpoint(endpointId, searchParams) {
         if (maxSubdomains !== undefined) out.maxSubdomains = maxSubdomains;
     } else if (endpointId === 'github-intel') {
         const repos = splitCsv('repos');
-        if (repos) out.repos = repos;
+        if (repos) {
+            out.repos = repos;
+        } else {
+            const owner = searchParams.get('owner');
+            const repo = searchParams.get('repo');
+            if (owner && repo) out.repos = [`${owner.trim()}/${repo.trim()}`];
+            else if (repo && repo.includes('/')) out.repos = [repo.trim()];
+        }
         const mode = searchParams.get('mode');
         if (mode) out.mode = mode;
         const maxItems = parseIntParam('maxItemsPerRepo');
@@ -322,6 +329,43 @@ function resolveRequestUrl(req) {
         return rawUrl;
     }
     return `/${rawUrl}`;
+}
+
+function normalizeEndpointInput(endpointId, rawInput) {
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+        return rawInput;
+    }
+    const input = { ...rawInput };
+
+    if (endpointId === 'sec-edgar') {
+        if (!input.tickers && typeof input.ticker === 'string' && input.ticker.trim()) {
+            input.tickers = [input.ticker.trim()];
+        }
+        if (!input.formTypes && Array.isArray(input.filingTypes)) {
+            input.formTypes = input.filingTypes;
+        }
+        if (input.maxFilingsPerTicker === undefined && input.limit !== undefined) {
+            input.maxFilingsPerTicker = input.limit;
+        }
+    } else if (endpointId === 'ssl-recon') {
+        if (!input.domains && typeof input.domain === 'string' && input.domain.trim()) {
+            input.domains = [input.domain.trim()];
+        }
+    } else if (endpointId === 'github-intel') {
+        if (!input.repos) {
+            if (typeof input.owner === 'string' && typeof input.repo === 'string' && input.owner.trim() && input.repo.trim()) {
+                input.repos = [`${input.owner.trim()}/${input.repo.trim()}`];
+            } else if (typeof input.repo === 'string' && input.repo.includes('/')) {
+                input.repos = [input.repo.trim()];
+            }
+        }
+    } else if (endpointId === 'arxiv-openalex-intel') {
+        if (input.maxResults === undefined && input.limit !== undefined) {
+            input.maxResults = input.limit;
+        }
+    }
+
+    return input;
 }
 
 export function createX402RequestHandler({
@@ -470,7 +514,7 @@ export function createX402RequestHandler({
                 }
 
                 try {
-                    const args = rpc.params?.arguments || {};
+                    const args = normalizeEndpointInput(endpoint.id, rpc.params?.arguments || {});
                     const data = await coreHandlers[endpoint.id](args);
                     sendJson(res, 200, {
                         jsonrpc: '2.0',
@@ -535,7 +579,8 @@ export function createX402RequestHandler({
             }
 
             try {
-                const executionResult = await coreHandlers[endpoint.id](inputPayload);
+                const normalizedInput = normalizeEndpointInput(endpoint.id, inputPayload);
+                const executionResult = await coreHandlers[endpoint.id](normalizedInput);
                 sendJson(res, 200, {
                     ...executionResult,
                     x402Billing: paymentCheck.receipt,

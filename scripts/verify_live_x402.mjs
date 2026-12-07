@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { NETWORK_CONFIGS, PLACEHOLDER_PAY_TO } from '../src/x402_gateway/config.js';
-import { decodeBase64Json } from '../src/x402_gateway/middleware.js';
+import { CANONICAL_X402_V2_ACCEPT_KEYS, decodeBase64Json } from '../src/x402_gateway/middleware.js';
 
 export const BASE_MAINNET_NETWORK = 'eip155:8453';
 export const BASE_MAINNET_USDC = NETWORK_CONFIGS[BASE_MAINNET_NETWORK].asset;
@@ -188,30 +188,51 @@ export async function verifyLiveX402Deployment({
             const walletValid = isValidNonPlaceholderEvmAddress(accept?.payTo);
             const matchesManifestWallet = !manifestPayTo
                 || (accept?.payTo && accept.payTo.toLowerCase() === manifestPayTo.toLowerCase());
-            const bazaarDiscoverable = accept?.extra?.bazaar?.discoverable === true;
+            const acceptKeys = accept ? Object.keys(accept) : [];
+            const extraKeys = accept?.extra ? Object.keys(accept.extra) : [];
+            const acceptStrictlyCanonical = Boolean(
+                accept
+                && acceptKeys.every((k) => CANONICAL_X402_V2_ACCEPT_KEYS.includes(k))
+                && extraKeys.every((k) => k === 'name' || k === 'version')
+                && accept.extra?.name === 'USD Coin'
+                && accept.extra?.version === '2'
+            );
+            const bazaarInput = body?.extensions?.bazaar?.info?.input || null;
+            const headerBazaarInput = decodedHeader?.extensions?.bazaar?.info?.input || null;
+            const bazaarValid = Boolean(
+                bazaarInput
+                && bazaarInput.type === 'http'
+                && bazaarInput.body
+                && typeof bazaarInput.body === 'object'
+                && Object.keys(bazaarInput.body).length > 0
+                && headerBazaarInput?.body
+                && Object.keys(headerBazaarInput.body).length > 0
+            );
             const headerMatches = Boolean(
                 headerAccept
                 && headerAccept.network === BASE_MAINNET_NETWORK
                 && headerAccept.asset === BASE_MAINNET_USDC
-                && headerAccept.maxAmountRequired === exp.amountAtomic
+                && headerAccept.amount === exp.amountAtomic
+                && headerAccept.maxAmountRequired === undefined
             );
 
             const ok = res.status === 402
                 && accept?.scheme === 'exact'
                 && accept?.network === BASE_MAINNET_NETWORK
                 && accept?.asset === BASE_MAINNET_USDC
-                && accept?.maxAmountRequired === exp.amountAtomic
+                && accept?.amount === exp.amountAtomic
+                && acceptStrictlyCanonical
                 && walletValid
                 && matchesManifestWallet
-                && bazaarDiscoverable
+                && bazaarValid
                 && headerMatches;
 
             addCheck(
                 `POST ${exp.path}`,
                 ok,
                 ok
-                    ? `HTTP 402, $${exp.priceUsd} USDC (${exp.amountAtomic}), network=${accept.network}, payTo=${accept.payTo}, bazaar.discoverable=true`
-                    : `status=${res.status}, network=${accept?.network}, asset=${accept?.asset}, amount=${accept?.maxAmountRequired}, payTo=${accept?.payTo} (valid=${walletValid}), bazaar=${accept?.extra?.bazaar?.discoverable}, headerOk=${headerMatches}`
+                    ? `HTTP 402, $${exp.priceUsd} USDC (${exp.amountAtomic}), canonical v2 accepts[0], payTo=${accept.payTo}, extensions.bazaar.info.input=OK`
+                    : `status=${res.status}, network=${accept?.network}, asset=${accept?.asset}, amount=${accept?.amount}, canonical=${acceptStrictlyCanonical}, payTo=${accept?.payTo} (valid=${walletValid}), bazaar=${bazaarValid}, headerOk=${headerMatches}`
             );
         } catch (err) {
             addCheck(`POST ${exp.path}`, false, `Request failed: ${err.message}`);

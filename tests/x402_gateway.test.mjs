@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createX402GatewayServer } from '../src/x402_gateway/server.js';
-import { decodeBase64Json, encodeBase64Json } from '../src/x402_gateway/middleware.js';
+import {
+    CANONICAL_X402_V2_ACCEPT_KEYS,
+    decodeBase64Json,
+    encodeBase64Json,
+    validateAcceptedRequirements,
+} from '../src/x402_gateway/middleware.js';
 
 const TEST_WALLET = '0x111122223333444455556666777788889999AaBb';
 const TEST_TOKEN = 'unit-test-secret-402';
@@ -228,12 +233,41 @@ test('Unpaid requests to all 10 endpoints return standard HTTP 402 Payment Requi
 
             assert.equal(body.x402Version, 2);
             assert.equal(body.accepts.length, 1);
-            assert.equal(body.accepts[0].network, 'eip155:8453');
-            assert.equal(body.accepts[0].asset, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
-            assert.equal(body.accepts[0].payTo, TEST_WALLET);
-            assert.equal(body.accepts[0].maxAmountRequired, exp.atomic);
-            assert.equal(body.accepts[0].priceUsd, exp.usd);
-            assert.deepEqual(decodedHeader.accepts[0].maxAmountRequired, exp.atomic);
+            const accept = body.accepts[0];
+            assert.equal(accept.scheme, 'exact');
+            assert.equal(accept.network, 'eip155:8453');
+            assert.equal(accept.asset, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+            assert.equal(accept.payTo, TEST_WALLET);
+            assert.equal(accept.amount, exp.atomic);
+            assert.equal(accept.maxTimeoutSeconds, 300);
+            assert.deepEqual(accept.extra, { name: 'USD Coin', version: '2' });
+
+            // Strictly canonical x402 v2 accepts[0]: ZERO non-standard fields allowed
+            assert.deepEqual(
+                Object.keys(accept).sort(),
+                [...CANONICAL_X402_V2_ACCEPT_KEYS].sort(),
+                `${exp.path} accepts[0] must contain ONLY canonical x402 v2 keys`
+            );
+            assert.equal(accept.maxAmountRequired, undefined);
+            assert.equal(accept.networkAlias, undefined);
+            assert.equal(accept.priceUsd, undefined);
+            assert.equal(accept.assetSymbol, undefined);
+            assert.equal(accept.assetDecimals, undefined);
+            assert.equal(accept.extra.bazaar, undefined);
+
+            // Top-level extensions.bazaar.info.input with concrete example body in both JSON & header
+            assert.equal(body.extensions?.bazaar?.info?.input?.type, 'http');
+            assert.equal(body.extensions?.bazaar?.info?.input?.method, 'POST');
+            assert.equal(body.extensions?.bazaar?.info?.input?.bodyType, 'json');
+            assert.ok(
+                body.extensions?.bazaar?.info?.input?.body
+                && Object.keys(body.extensions.bazaar.info.input.body).length > 0,
+                `${exp.path} must publish concrete example input in extensions.bazaar.info.input.body`
+            );
+            assert.ok(body.extensions?.bazaar?.schema?.properties?.input);
+
+            assert.deepEqual(decodedHeader.accepts[0], accept);
+            assert.deepEqual(decodedHeader.extensions?.bazaar?.info?.input, body.extensions.bazaar.info.input);
         }
     } finally {
         await gw.close();
@@ -356,7 +390,7 @@ test('Valid X-PAYMENT / PAYMENT-SIGNATURE credentials unlock all 3 core.js endpo
     }
 });
 
-test('Production facilitator /verify + /settle path settles valid x402 payment payloads', async () => {
+test('Production facilitator /verify + /settle path settles valid standard @x402/fetch v2 PAYMENT-SIGNATURE payloads', async () => {
     const facilitatorCalls = [];
     const mockFacilitatorFetch = async (url, init) => {
         facilitatorCalls.push({ url, body: JSON.parse(init.body) });
@@ -374,10 +408,28 @@ test('Production facilitator /verify + /settle path settles valid x402 payment p
         facilitatorFetchImpl: mockFacilitatorFetch,
     });
     try {
+        // 1. Fetch 402 challenge first (like @x402/fetch does)
+        const challengeRes = await fetch(`${gw.baseUrl}/api/github-intel`, { method: 'POST', body: '{}' });
+        assert.equal(challengeRes.status, 402);
+        const challenge = decodeBase64Json(challengeRes.headers.get('payment-required'));
+
+        // 2. Standard @x402/fetch v2 client echoes ONLY standard fields in `accepted` (with lowercased addresses)
+        const standardAccepted = {
+            scheme: challenge.accepts[0].scheme,
+            network: challenge.accepts[0].network,
+            amount: challenge.accepts[0].amount,
+            asset: challenge.accepts[0].asset.toLowerCase(),
+            payTo: challenge.accepts[0].payTo.toLowerCase(),
+            maxTimeoutSeconds: challenge.accepts[0].maxTimeoutSeconds,
+            extra: {
+                name: challenge.accepts[0].extra.name,
+                version: challenge.accepts[0].extra.version,
+            },
+        };
         const signedPayload = encodeBase64Json({
             x402Version: 2,
-            scheme: 'exact',
-            network: 'eip155:8453',
+            resource: challenge.resource,
+            accepted: standardAccepted,
             payload: {
                 signature: '0xdeadbeef',
                 authorization: { from: '0xRealPayer123', to: TEST_WALLET, value: '40000' },
@@ -390,16 +442,58 @@ test('Production facilitator /verify + /settle path settles valid x402 payment p
                 'Content-Type': 'application/json',
                 'PAYMENT-SIGNATURE': signedPayload,
             },
-            body: JSON.stringify({ repos: ['acme/sdk'], mode: 'releases' }),
+            // Also verify shorthand { owner, repo } alias works seamlessly
+            body: JSON.stringify({ owner: 'acme', repo: 'sdk', mode: 'releases' }),
         });
         assert.equal(res.status, 200);
+        const paymentRespHeader = decodeBase64Json(res.headers.get('payment-response'));
+        assert.equal(paymentRespHeader.success, true);
+        assert.equal(paymentRespHeader.transaction, '0xbase_tx_hash_999');
+
         const body = await res.json();
         assert.equal(facilitatorCalls.length, 2);
         assert.ok(facilitatorCalls[0].url.endsWith('/verify'));
         assert.ok(facilitatorCalls[1].url.endsWith('/settle'));
+
+        // Facilitator MUST receive strictly canonical v2 paymentRequirements (no maxAmountRequired / bazaar / priceUsd)
+        const sentReq = facilitatorCalls[0].body.paymentRequirements;
+        assert.deepEqual(Object.keys(sentReq).sort(), [...CANONICAL_X402_V2_ACCEPT_KEYS].sort());
+        assert.equal(sentReq.amount, '40000');
+        assert.equal(sentReq.maxAmountRequired, undefined);
+        assert.deepEqual(sentReq.extra, { name: 'USD Coin', version: '2' });
+
         assert.equal(body.x402Billing.verificationMode, 'facilitator_settled');
         assert.equal(body.x402Billing.transaction, '0xbase_tx_hash_999');
         assert.equal(body.x402Billing.payer, '0xRealPayer123');
+
+        // 3. Reject tampered accepted.amount or accepted.payTo locally BEFORE calling facilitator
+        const tamperedAccepted = encodeBase64Json({
+            x402Version: 2,
+            accepted: { ...standardAccepted, amount: '1000' },
+            payload: { signature: '0xdeadbeef' },
+        });
+        const tamperedRes = await fetch(`${gw.baseUrl}/api/github-intel`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'PAYMENT-SIGNATURE': tamperedAccepted },
+            body: JSON.stringify({ repos: ['acme/sdk'] }),
+        });
+        assert.equal(tamperedRes.status, 402);
+        assert.equal(facilitatorCalls.length, 2, 'Tampered accepted.amount must fail locally before facilitator call');
+
+        // Direct unit check on validateAcceptedRequirements ignoring optional maxTimeoutSeconds & extra non-standard keys
+        const vCheck = validateAcceptedRequirements(
+            {
+                scheme: 'exact',
+                network: 'eip155:8453',
+                amount: '40000',
+                asset: challenge.accepts[0].asset.toLowerCase(),
+                payTo: TEST_WALLET.toLowerCase(),
+                extra: { name: 'USD Coin', version: '2' },
+            },
+            challenge.accepts[0],
+            gw.config
+        );
+        assert.equal(vCheck.ok, true);
     } finally {
         await gw.close();
     }

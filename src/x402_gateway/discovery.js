@@ -34,6 +34,7 @@ export function buildDiscoveryManifest(config, requestBaseUrl = null) {
                 payTo: config.payToAddress,
             },
             accepts: paymentReq.accepts,
+            extensions: paymentReq.extensions,
             inputSchema: ep.inputSchema,
             outputSchema: ep.outputSchema,
             exampleInput: ep.exampleInput,
@@ -370,12 +371,24 @@ export function buildOpenApiSpec(config, requestBaseUrl = null) {
                                 properties: {
                                     scheme: { type: 'string', example: 'exact' },
                                     network: { type: 'string', example: config.network },
-                                    maxAmountRequired: { type: 'string' },
-                                    priceUsd: { type: 'string' },
+                                    amount: { type: 'string' },
                                     asset: { type: 'string', example: config.asset },
                                     payTo: { type: 'string' },
-                                    resource: { type: 'string', format: 'uri' },
+                                    maxTimeoutSeconds: { type: 'integer', example: 300 },
+                                    extra: {
+                                        type: 'object',
+                                        properties: {
+                                            name: { type: 'string', example: 'USD Coin' },
+                                            version: { type: 'string', example: '2' },
+                                        },
+                                    },
                                 },
+                            },
+                        },
+                        extensions: {
+                            type: 'object',
+                            properties: {
+                                bazaar: { type: 'object' },
                             },
                         },
                     },

@@ -3,9 +3,19 @@ import { buildCdpAuthHeaders } from './cdp_auth.js';
 
 /**
  * Standard HTTP 402 Payment Required middleware implementing the x402 protocol
- * (compatible with both x402 v1 `X-PAYMENT` / `X-PAYMENT-RESPONSE` and
- * x402 v2 `PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`).
+ * (canonical x402 v2 `PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`
+ * with backward-compatible x402 v1 `X-PAYMENT` / `X-PAYMENT-RESPONSE` support).
  */
+
+export const CANONICAL_X402_V2_ACCEPT_KEYS = Object.freeze([
+    'scheme',
+    'network',
+    'amount',
+    'asset',
+    'payTo',
+    'maxTimeoutSeconds',
+    'extra',
+]);
 
 export function encodeBase64Json(obj) {
     return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
@@ -25,35 +35,109 @@ export function decodeBase64Json(rawHeader) {
     }
 }
 
-export function buildPaymentRequirements(endpoint, config, resourceUrl = null) {
-    const resolvedUrl = resourceUrl || `${config.publicBaseUrl}${endpoint.path}`;
-    const acceptEntry = {
+/**
+ * Build a strictly canonical x402 v2 `accepts` entry containing ONLY standard
+ * x402 v2 fields so standard clients (`@x402/fetch`, `@x402/axios`) and strict
+ * facilitators (PayAI, Coinbase CDP) match `paymentRequirements` cleanly.
+ */
+export function buildCanonicalAcceptEntry(endpoint, config) {
+    const accept = {
         scheme: 'exact',
         network: config.network,
-        networkAlias: config.networkAlias,
-        maxAmountRequired: endpoint.amountAtomic,
-        amount: endpoint.amountAtomic,
-        priceUsd: endpoint.priceUsd,
+        amount: String(endpoint.amountAtomic),
         asset: config.asset,
-        assetSymbol: config.assetSymbol,
-        assetDecimals: config.assetDecimals,
         payTo: config.payToAddress,
         maxTimeoutSeconds: config.maxTimeoutSeconds,
+    };
+
+    if (config.eip712Domain) {
+        accept.extra = {
+            name: config.eip712Domain.name,
+            version: config.eip712Domain.version,
+        };
+    }
+
+    return accept;
+}
+
+/**
+ * Build legacy x402 v1 paymentRequirements ONLY when verifying a v1 client payload.
+ */
+function buildLegacyV1Requirements(endpoint, config, resourceUrl) {
+    const resolvedUrl = resourceUrl || `${config.publicBaseUrl}${endpoint.path}`;
+    return {
+        scheme: 'exact',
+        network: config.networkAlias || config.network,
+        maxAmountRequired: String(endpoint.amountAtomic),
         resource: resolvedUrl,
         description: endpoint.description,
         mimeType: 'application/json',
-        extra: {
-            ...(config.eip712Domain ? {
+        payTo: config.payToAddress,
+        maxTimeoutSeconds: config.maxTimeoutSeconds,
+        asset: config.asset,
+        ...(config.eip712Domain ? {
+            extra: {
                 name: config.eip712Domain.name,
                 version: config.eip712Domain.version,
-            } : {}),
-            bazaar: {
-                discoverable: true,
-                category: endpoint.category,
-                mcpTool: endpoint.mcpToolName,
+            },
+        } : {}),
+    };
+}
+
+/**
+ * Build top-level x402 v2 Bazaar discovery extension (`extensions.bazaar`)
+ * with concrete working JSON example input (`info.input.body`) and JSON Schema.
+ */
+export function buildBazaarExtension(endpoint) {
+    const exampleBody = endpoint.exampleInput && typeof endpoint.exampleInput === 'object'
+        ? endpoint.exampleInput
+        : {};
+    const bodySchema = endpoint.inputSchema && typeof endpoint.inputSchema === 'object'
+        ? endpoint.inputSchema
+        : { type: 'object' };
+
+    return {
+        info: {
+            input: {
+                type: 'http',
+                method: 'POST',
+                bodyType: 'json',
+                body: exampleBody,
+            },
+            output: {
+                type: 'json',
             },
         },
+        schema: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            type: 'object',
+            properties: {
+                input: {
+                    type: 'object',
+                    properties: {
+                        type: { type: 'string', const: 'http' },
+                        method: { type: 'string', enum: ['POST'] },
+                        bodyType: { type: 'string', enum: ['json'] },
+                        body: bodySchema,
+                    },
+                    required: ['type', 'method', 'bodyType', 'body'],
+                },
+                output: {
+                    type: 'object',
+                    properties: {
+                        type: { type: 'string', const: 'json' },
+                        example: { type: 'object' },
+                    },
+                },
+            },
+            required: ['input'],
+        },
     };
+}
+
+export function buildPaymentRequirements(endpoint, config, resourceUrl = null) {
+    const resolvedUrl = resourceUrl || `${config.publicBaseUrl}${endpoint.path}`;
+    const acceptEntry = buildCanonicalAcceptEntry(endpoint, config);
 
     return {
         x402Version: config.x402Version,
@@ -64,6 +148,9 @@ export function buildPaymentRequirements(endpoint, config, resourceUrl = null) {
             mimeType: 'application/json',
         },
         accepts: [acceptEntry],
+        extensions: {
+            bazaar: buildBazaarExtension(endpoint),
+        },
     };
 }
 
@@ -109,6 +196,105 @@ function networkMatches(claimedNetwork, config) {
     return norm === config.network.toLowerCase() || norm === config.networkAlias.toLowerCase();
 }
 
+function addressesMatch(claimed, expected) {
+    if (!claimed || !expected) return false;
+    const a = String(claimed).trim();
+    const b = String(expected).trim();
+    // Case-insensitive for EVM hex addresses; exact for base58 (Solana)
+    if (a.startsWith('0x') && b.startsWith('0x')) {
+        return a.toLowerCase() === b.toLowerCase();
+    }
+    return a === b;
+}
+
+/**
+ * Validate a client's echoed x402 v2 `paymentPayload.accepted` object against our
+ * canonical route requirements using ONLY the standard x402 v2 fields
+ * (`scheme`, `network`, `amount`, `asset`, `payTo`, `maxTimeoutSeconds`, `extra.name`, `extra.version`).
+ */
+export function validateAcceptedRequirements(claimedAccepted, expectedAccept, config) {
+    if (!claimedAccepted || typeof claimedAccepted !== 'object') {
+        return { ok: true };
+    }
+
+    if (claimedAccepted.scheme !== undefined && claimedAccepted.scheme !== expectedAccept.scheme) {
+        return {
+            ok: false,
+            reason: `Unsupported payment scheme "${claimedAccepted.scheme}"; only "${expectedAccept.scheme}" is accepted`,
+        };
+    }
+
+    if (claimedAccepted.network !== undefined && !networkMatches(claimedAccepted.network, config)) {
+        return {
+            ok: false,
+            reason: `Network mismatch: expected ${config.network}, got ${claimedAccepted.network}`,
+        };
+    }
+
+    const claimedAmountRaw = claimedAccepted.amount ?? claimedAccepted.maxAmountRequired;
+    if (claimedAmountRaw !== undefined) {
+        let claimedAtomic;
+        try {
+            claimedAtomic = BigInt(String(claimedAmountRaw));
+        } catch {
+            return { ok: false, reason: 'Invalid payment amount format in accepted requirements' };
+        }
+        const requiredAtomic = BigInt(expectedAccept.amount);
+        if (claimedAtomic < requiredAtomic) {
+            return {
+                ok: false,
+                reason: `Insufficient payment: required ${expectedAccept.amount} atomic USDC, got ${claimedAmountRaw}`,
+            };
+        }
+    }
+
+    if (claimedAccepted.asset !== undefined && !addressesMatch(claimedAccepted.asset, expectedAccept.asset)) {
+        return {
+            ok: false,
+            reason: `Asset mismatch: expected ${expectedAccept.asset}, got ${claimedAccepted.asset}`,
+        };
+    }
+
+    if (claimedAccepted.payTo !== undefined && !addressesMatch(claimedAccepted.payTo, expectedAccept.payTo)) {
+        return {
+            ok: false,
+            reason: `Recipient payTo mismatch: expected ${expectedAccept.payTo}, got ${claimedAccepted.payTo}`,
+        };
+    }
+
+    if (claimedAccepted.maxTimeoutSeconds !== undefined) {
+        const timeoutNum = Number(claimedAccepted.maxTimeoutSeconds);
+        if (!Number.isFinite(timeoutNum) || timeoutNum <= 0) {
+            return { ok: false, reason: 'Invalid maxTimeoutSeconds in accepted requirements' };
+        }
+    }
+
+    if (expectedAccept.extra && claimedAccepted.extra && typeof claimedAccepted.extra === 'object') {
+        if (
+            claimedAccepted.extra.name !== undefined
+            && expectedAccept.extra.name !== undefined
+            && claimedAccepted.extra.name !== expectedAccept.extra.name
+        ) {
+            return {
+                ok: false,
+                reason: `EIP-712 domain name mismatch: expected "${expectedAccept.extra.name}", got "${claimedAccepted.extra.name}"`,
+            };
+        }
+        if (
+            claimedAccepted.extra.version !== undefined
+            && expectedAccept.extra.version !== undefined
+            && String(claimedAccepted.extra.version) !== String(expectedAccept.extra.version)
+        ) {
+            return {
+                ok: false,
+                reason: `EIP-712 domain version mismatch: expected "${expectedAccept.extra.version}", got "${claimedAccepted.extra.version}"`,
+            };
+        }
+    }
+
+    return { ok: true };
+}
+
 export async function verifyAndSettlePayment({
     headers,
     endpoint,
@@ -129,7 +315,7 @@ export async function verifyAndSettlePayment({
 
     const requirements = buildPaymentRequirements(endpoint, config, resourceUrl);
     const primaryRequirement = requirements.accepts[0];
-    const requiredAtomic = BigInt(primaryRequirement.maxAmountRequired);
+    const requiredAtomic = BigInt(primaryRequirement.amount);
 
     // Path 1: Explicit test/verification credential (only enabled when testBypassToken is configured)
     if (config.testBypassToken) {
@@ -156,7 +342,7 @@ export async function verifyAndSettlePayment({
                     }),
                 };
             }
-            if (parsedTest.payTo && parsedTest.payTo.toLowerCase() !== config.payToAddress.toLowerCase()) {
+            if (parsedTest.payTo && !addressesMatch(parsedTest.payTo, config.payToAddress)) {
                 return {
                     ok: false,
                     response: build402Response(endpoint, config, {
@@ -182,7 +368,7 @@ export async function verifyAndSettlePayment({
                     return {
                         ok: false,
                         response: build402Response(endpoint, config, {
-                            reason: `Insufficient payment: required ${primaryRequirement.maxAmountRequired} atomic USDC, got ${parsedTest.amount}`,
+                            reason: `Insufficient payment: required ${primaryRequirement.amount} atomic USDC, got ${parsedTest.amount}`,
                             resourceUrl,
                         }),
                     };
@@ -213,30 +399,51 @@ export async function verifyAndSettlePayment({
         };
     }
 
-    if (paymentPayload.scheme && paymentPayload.scheme !== 'exact') {
+    const claimedScheme = paymentPayload.accepted?.scheme ?? paymentPayload.scheme;
+    if (claimedScheme && claimedScheme !== 'exact') {
         return {
             ok: false,
             response: build402Response(endpoint, config, {
-                reason: `Unsupported payment scheme "${paymentPayload.scheme}"; only "exact" is accepted`,
+                reason: `Unsupported payment scheme "${claimedScheme}"; only "exact" is accepted`,
                 resourceUrl,
             }),
         };
     }
 
-    if (!networkMatches(paymentPayload.network, config)) {
+    const claimedNetwork = paymentPayload.accepted?.network ?? paymentPayload.network;
+    if (!networkMatches(claimedNetwork, config)) {
         return {
             ok: false,
             response: build402Response(endpoint, config, {
-                reason: `Network mismatch: expected ${config.network}, got ${paymentPayload.network}`,
+                reason: `Network mismatch: expected ${config.network}, got ${claimedNetwork}`,
                 resourceUrl,
             }),
         };
     }
+
+    // Validate echoed v2 `accepted` requirements strictly on standard x402 v2 fields only
+    if (paymentPayload.accepted) {
+        const acceptedCheck = validateAcceptedRequirements(paymentPayload.accepted, primaryRequirement, config);
+        if (!acceptedCheck.ok) {
+            return {
+                ok: false,
+                response: build402Response(endpoint, config, {
+                    reason: acceptedCheck.reason,
+                    resourceUrl,
+                }),
+            };
+        }
+    }
+
+    const effectiveVersion = paymentPayload.x402Version === 1 ? 1 : config.x402Version;
+    const facilitatorRequirements = effectiveVersion === 1
+        ? buildLegacyV1Requirements(endpoint, config, resourceUrl)
+        : primaryRequirement;
 
     const facilitatorRequestBody = JSON.stringify({
-        x402Version: paymentPayload.x402Version || config.x402Version,
+        x402Version: effectiveVersion,
         paymentPayload,
-        paymentRequirements: primaryRequirement,
+        paymentRequirements: facilitatorRequirements,
     });
 
     const verifyUrl = `${config.facilitatorUrl}/verify`;

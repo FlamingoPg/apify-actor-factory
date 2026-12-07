@@ -937,9 +937,15 @@ test('All 10 paid /api/* routes return HTTP 402 BEFORE body validation for empty
             assert.equal(emptyPostRes.status, 402, `POST ${ep.path} with {} must return HTTP 402 before validation`);
             const postHeader = decodeBase64Json(emptyPostRes.headers.get('payment-required'));
             const postBody = await emptyPostRes.json();
-            assert.equal(postBody.accepts[0].maxAmountRequired, ep.amountAtomic);
+            assert.equal(postBody.accepts[0].amount, ep.amountAtomic);
+            assert.equal(postBody.accepts[0].maxAmountRequired, undefined);
             assert.equal(postBody.accepts[0].payTo, TEST_WALLET);
-            assert.equal(postHeader.accepts[0].maxAmountRequired, ep.amountAtomic);
+            assert.equal(postHeader.accepts[0].amount, ep.amountAtomic);
+            assert.ok(
+                postBody.extensions?.bazaar?.info?.input?.body
+                && Object.keys(postBody.extensions.bazaar.info.input.body).length > 0,
+                `POST ${ep.path} 402 must expose non-empty extensions.bazaar.info.input.body`
+            );
 
             // 2. Unpaid GET crawler probe (including GET /api/sec-edgar) MUST return identical HTTP 402 challenge
             const getRes = await fetch(`${baseUrl}${ep.path}`, { method: 'GET' });
@@ -948,9 +954,11 @@ test('All 10 paid /api/* routes return HTTP 402 BEFORE body validation for empty
             const getBody = await getRes.json();
             assert.equal(getBody.x402Version, 2);
             assert.equal(getBody.accepts[0].network, 'eip155:8453');
-            assert.equal(getBody.accepts[0].maxAmountRequired, ep.amountAtomic);
+            assert.equal(getBody.accepts[0].amount, ep.amountAtomic);
+            assert.equal(getBody.accepts[0].maxAmountRequired, undefined);
             assert.equal(getBody.accepts[0].payTo, TEST_WALLET);
-            assert.deepEqual(getHeader.accepts[0].maxAmountRequired, ep.amountAtomic);
+            assert.deepEqual(getHeader.accepts[0].amount, ep.amountAtomic);
+            assert.ok(getHeader.extensions?.bazaar?.info?.input?.body);
         }
 
         // 3. Even invalid/empty-string POST without payment returns 402 (never 400)

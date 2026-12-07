@@ -102,8 +102,8 @@ export function buildEndpointCatalog() {
             tags: ['sec', 'edgar', 'xbrl', '10-k', 'form-4', 'insider-trading', 'mcp'],
             exampleInput: {
                 tickers: ['AAPL'],
-                formTypes: ['10-K', '10-Q', '8-K', '4'],
-                maxFilingsPerTicker: 5,
+                formTypes: ['10-K', '10-Q'],
+                maxFilingsPerTicker: 3,
                 includeFactsSummary: true,
                 outputFormat: 'mcp_markdown',
             },
@@ -123,7 +123,7 @@ export function buildEndpointCatalog() {
             category: 'security',
             tags: ['devsecops', 'ssl', 'certificate-transparency', 'subdomains', 'rdap', 'easm', 'mcp'],
             exampleInput: {
-                domains: ['iana.org'],
+                domains: ['cloudflare.com'],
                 includeExpired: false,
                 expiryWarningDays: 30,
                 includeRdap: true,
@@ -146,7 +146,7 @@ export function buildEndpointCatalog() {
             category: 'developer-tools',
             tags: ['github', 'bounties', 'algora', 'oss', 'releases', 'pain-points', 'mcp'],
             exampleInput: {
-                repos: ['apify/crawlee'],
+                repos: ['facebook/react'],
                 mode: 'full',
                 maxItemsPerRepo: 10,
                 minReactions: 1,

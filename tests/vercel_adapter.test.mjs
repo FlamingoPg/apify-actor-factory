@@ -264,10 +264,14 @@ test('api/index.js default handler serves /health, /.well-known/x402.json, /api/
         assert.equal(sec402Body.accepts[0].network, 'eip155:8453');
         assert.equal(sec402Body.accepts[0].asset, BASE_USDC);
         assert.equal(sec402Body.accepts[0].payTo, TEST_WALLET);
-        assert.equal(sec402Body.accepts[0].maxAmountRequired, '50000');
-        assert.equal(sec402Body.accepts[0].priceUsd, '0.05');
-        assert.equal(sec402Body.accepts[0].resource, 'https://x402-gateway.vercel.app/api/sec-edgar');
+        assert.equal(sec402Body.accepts[0].amount, '50000');
+        assert.equal(sec402Body.accepts[0].maxTimeoutSeconds, 300);
+        assert.deepEqual(sec402Body.accepts[0].extra, { name: 'USD Coin', version: '2' });
+        assert.equal(sec402Body.accepts[0].maxAmountRequired, undefined);
+        assert.equal(sec402Body.resource.url, 'https://x402-gateway.vercel.app/api/sec-edgar');
+        assert.ok(sec402Body.extensions?.bazaar?.info?.input?.body?.tickers?.includes('AAPL'));
         assert.equal(decodedReqHeader.accepts[0].payTo, TEST_WALLET);
+        assert.equal(decodedReqHeader.accepts[0].amount, '50000');
 
         // 4. POST /mcp tools/list works with Vercel pre-parsed object req.body
         const mcpPreParsedRes = createMockRes();
@@ -567,8 +571,9 @@ test('api/index.js works end-to-end when mounted on a standard Node http.Server'
         });
         assert.equal(secRes.status, 402);
         const secBody = await secRes.json();
-        assert.equal(secBody.accepts[0].resource, 'https://edge-proxy.vercel.app/api/sec-edgar');
+        assert.equal(secBody.resource.url, 'https://edge-proxy.vercel.app/api/sec-edgar');
         assert.equal(secBody.accepts[0].payTo, TEST_WALLET);
+        assert.equal(secBody.accepts[0].amount, '50000');
     } finally {
         await new Promise((resolve) => server.close(resolve));
     }
